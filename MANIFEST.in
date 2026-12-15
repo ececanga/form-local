@@ -1,0 +1,4 @@
+include CONTRIBUTING.md SECURITY.md requirements-dev.lock
+recursive-include examples *.json
+recursive-include docs *.md *.png
+recursive-include scripts *.py
