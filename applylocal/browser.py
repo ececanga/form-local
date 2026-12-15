@@ -79,12 +79,8 @@ def launch(url, port=9223, data_dir=DATA):
                 "This debug port is already in use by another session; choose a different --port"
             )
         state = read_json(marker)
-        try:
-            os.kill(state["pid"], 0)
-        except OSError as exc:
-            raise ValueError(
-                "Existing debug port has stale ownership; choose a different --port"
-            ) from exc
+        # The live CDP browser identity is the ownership check. Do not probe with
+        # os.kill(pid, 0): that signal is not a harmless existence check on Windows.
         if state["profile"] != str((data_dir / "browser").resolve()) or state.get(
             "browser_id"
         ) != existing.get("webSocketDebuggerUrl"):

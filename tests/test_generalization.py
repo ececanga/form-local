@@ -178,3 +178,29 @@ def test_launcher_rejects_replaced_browser_identity(tmp_path, monkeypatch):
     )
     with pytest.raises(ValueError, match="browser journal"):
         browsers.launch("https://careers.example.org/apply", data_dir=tmp_path)
+
+
+def test_owned_browser_is_reused_without_sending_process_signals(tmp_path, monkeypatch):
+    import io
+    import applylocal.browser as browsers
+    from applylocal.storage import write_json
+
+    identity = "ws://127.0.0.1:9223/devtools/browser/owned"
+    write_json(
+        tmp_path / "browser-session-9223.json",
+        {"pid": 123, "profile": str((tmp_path / "browser").resolve()), "browser_id": identity},
+    )
+    monkeypatch.setattr(
+        browsers,
+        "urlopen",
+        lambda *a, **k: io.BytesIO(json.dumps({"webSocketDebuggerUrl": identity}).encode()),
+    )
+
+    def forbid_signals(*args):
+        raise AssertionError("Session reuse must not send a signal to Chrome")
+
+    monkeypatch.setattr(browsers.os, "kill", forbid_signals)
+    assert (
+        browsers.launch("https://careers.example.org/apply", data_dir=tmp_path)
+        == "http://127.0.0.1:9223"
+    )
