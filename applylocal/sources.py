@@ -1,4 +1,4 @@
-"""Offline extraction and explicit applicant review; no model APIs or telemetry."""
+"""Offline extraction and explicit user review; no model APIs or telemetry."""
 
 import hashlib
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .storage import DATA, digest, private_dir, write_json
 
-SECTIONS = (
+LEGACY_SECTIONS = (
     "personal",
     "education",
     "employment",
@@ -17,14 +17,16 @@ SECTIONS = (
     "commissions",
     "application",
 )
-COLLECTIONS = set(SECTIONS) - {"personal", "application"}
+SECTIONS = (*LEGACY_SECTIONS, "data")
+COLLECTIONS = set(LEGACY_SECTIONS) - {"personal", "application"}
 
 
-def empty_profile():
+def empty_profile(legacy=False):
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "sources": {},
-        **{name: [] if name in COLLECTIONS else {} for name in SECTIONS},
+        "data": {},
+        **({name: [] if name in COLLECTIONS else {} for name in LEGACY_SECTIONS} if legacy else {}),
         "issues": [],
     }
 
@@ -45,6 +47,13 @@ def extract_text(path):
         )
     if suffix in {".txt", ".md"}:
         return path.read_text(encoding="utf-8")
+    if suffix == ".json":
+        values = structured_values(path)
+        return (
+            json.dumps(values, ensure_ascii=False, indent=2)
+            + "\n\nDecoded values:\n"
+            + "\n".join(str(value) for _, value in scalar_items(values))
+        )
     raise ValueError(f"Unsupported document type: {suffix}")
 
 
@@ -56,9 +65,91 @@ def cell(value, source, quote, status="verified"):
     return {"value": value, "status": status, "evidence": [{"source": source, "quote": quote}]}
 
 
+def is_cell(node):
+    return (
+        isinstance(node, dict)
+        and "value" in node
+        and isinstance(node.get("status"), str)
+        and node["status"] in {"verified", "needs_review"}
+        and isinstance(node.get("evidence"), list)
+    )
+
+
+def structured_values(path):
+    def reject_constant(value):
+        raise ValueError(f"Non-finite JSON number is unsupported: {value}")
+
+    values = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=reject_constant)
+    if not isinstance(values, dict):
+        raise ValueError("Structured form data must be a JSON object")
+    list(scalar_items(values))
+    return values
+
+
+def scalar_items(node, prefix="data"):
+    """Yield arbitrary scalar leaves; lists of scalars are single multi-select values."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", key):
+                raise ValueError("JSON keys must use lowercase snake_case without dots")
+            yield from scalar_items(value, f"{prefix}.{key}")
+    elif isinstance(node, list) and node and any(isinstance(value, (dict, list)) for value in node):
+        if not all(isinstance(value, dict) for value in node):
+            raise ValueError("Repeatable JSON records must be a list of objects")
+        for index, value in enumerate(node):
+            yield from scalar_items(value, f"{prefix}.{index}")
+    else:
+        yield prefix, node
+
+
+def lookup(profile, path):
+    parts = path.split(".")
+    if (
+        not parts
+        or parts[0] not in SECTIONS
+        or not all(re.fullmatch(r"[a-z][a-z0-9_]*|\d+", part) for part in parts)
+    ):
+        raise ValueError("Use a data field path; source metadata cannot be mapped to forms")
+    node = profile
+    for part in parts:
+        node = node[int(part)] if isinstance(node, list) else node[part]
+    return node
+
+
+def merge_structured(profile, values, sid):
+    def merge(target, incoming):
+        for key, value in incoming.items():
+            if isinstance(value, dict):
+                old = target.setdefault(key, {})
+                if not isinstance(old, dict) or is_cell(old):
+                    raise ValueError("Conflicting structured data shapes; use separate profiles")
+                merge(old, value)
+            elif isinstance(value, list) and value and isinstance(value[0], dict):
+                if key in target:
+                    raise ValueError(
+                        "Repeated records from multiple JSON files need explicit reconciliation"
+                    )
+                target[key] = [{} for _ in value]
+                for record, original in zip(target[key], value):
+                    merge(record, original)
+            else:
+                candidate = cell(value, sid, str(value), status="needs_review")
+                old = target.get(key)
+                if old and not is_cell(old):
+                    raise ValueError("Conflicting structured data shapes; use separate profiles")
+                if old and old["value"] != value:
+                    old["status"] = "needs_review"
+                    old.setdefault("alternatives", []).append(candidate)
+                    profile["issues"].append(f"Conflicting structured field: {key}")
+                elif not old:
+                    target[key] = candidate
+
+    merge(profile.setdefault("data", {}), values)
+
+
 def build_profile(paths):
-    """Suggest common CV layouts. Every extracted candidate requires applicant review."""
-    profile = empty_profile()
+    """Import structured data and suggest common CV layouts; user review is required."""
+    profile = empty_profile(legacy=any(Path(path).suffix.lower() != ".json" for path in paths))
     extracted = private_dir(DATA / "extracted")
 
     def put(section, key, value, sid, quote):
@@ -101,6 +192,9 @@ def build_profile(paths):
             "text_path": str(target),
             "text_sha256": digest(target),
         }
+        if path.suffix.lower() == ".json":
+            merge_structured(profile, structured_values(path), sid)
+            continue
         if len(text.strip()) < 40:
             profile["issues"].append(
                 f"{path.name}: little usable text; use local OCR or manual transcription."
@@ -217,9 +311,7 @@ def validate_sources(profile):
 
 
 def resolve(profile, path):
-    node = profile
-    for part in path.split("."):
-        node = node[int(part)] if isinstance(node, list) else node[part]
+    node = lookup(profile, path)
     if not isinstance(node, dict) or node.get("status") != "verified" or "value" not in node:
         raise ValueError("Missing or unresolved source value")
     evidence = node.get("evidence", [])
@@ -230,8 +322,16 @@ def resolve(profile, path):
         if norm(item["quote"]) not in norm(text):
             raise ValueError("Evidence quotation is absent from source")
     value = node["value"]
+    if value is None:
+        raise ValueError(
+            "Null is missing information; provide a confirmed value or omit this binding"
+        )
     quotes = " ".join(item["quote"] for item in evidence)
     supported = norm(value) in norm(quotes)
+    if isinstance(value, (bool, int, float, list)):
+        # Typed JSON values must match a complete quoted value, not a substring
+        # (for example changing team size 12 to 1 must not pass evidence checks).
+        supported = any(norm(value) == norm(item["quote"]) for item in evidence)
     if path.endswith(".phone"):
         digits = re.sub(r"[^\d]", "", str(value))
         supported = bool(digits) and digits in re.sub(r"[^\d]", "", quotes)
@@ -251,15 +351,15 @@ def extract(paths, output):
 
 
 def review_value(profile, path, value, note):
-    """Record an explicit applicant correction, including previously omitted entries."""
+    """Record an explicit user confirmation, including arbitrary data and repeated records."""
     parts = path.split(".")
     if (
         len(parts) < 2
         or parts[0] not in SECTIONS
         or not note.strip()
-        or not all(re.fullmatch(r"[a-z][a-z_]*|\d+", part) for part in parts)
+        or not all(re.fullmatch(r"[a-z][a-z0-9_]*|\d+", part) for part in parts)
     ):
-        raise ValueError("Use a profile field path and a nonempty applicant confirmation note")
+        raise ValueError("Use a profile field path and a nonempty user confirmation note")
     node = profile
     for i, part in enumerate(parts[:-1]):
         if isinstance(node, list):
@@ -270,14 +370,14 @@ def review_value(profile, path, value, note):
                 node.append({})
             node = node[index]
         else:
-            if "value" in node:
+            if is_cell(node):
                 raise ValueError(
                     "Path must identify a field, not its internal evidence or metadata"
                 )
             if part not in node:
                 node[part] = [] if parts[i + 1].isdigit() else {}
             node = node[part]
-    if not isinstance(node, dict) or "value" in node or parts[-1].isdigit():
+    if not isinstance(node, dict) or is_cell(node) or parts[-1].isdigit():
         raise ValueError("Path must identify a profile field")
     body = json.dumps(
         {"path": path, "value": value, "applicant_note": note}, ensure_ascii=False, indent=2

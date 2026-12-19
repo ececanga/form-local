@@ -1,4 +1,4 @@
-"""Fictional, loopback-only demonstration; never uses a real applicant profile."""
+"""Fictional, loopback-only demonstration; never uses a real user profile."""
 
 import json
 import threading
@@ -15,31 +15,33 @@ from .sources import cell, empty_profile
 from .storage import DATA, digest, private_dir, write_json
 
 VALUES = {
-    "personal": {
+    "contact": {
         "first_name": "Alex",
         "last_name": "Example",
         "email": "alex@example.test",
         "country": "Exampleland",
         "city": "Example City",
         "phone": "+15550100200",
-        "birth_date": "1997-04-12",
+    },
+    "registration": {
+        "event_date": "2027-03-15",
+        "notes": "Interested in reliable browser automation.",
         "contact_permission": True,
     },
-    "application": {"text": "I am interested in research on human-centered AI evaluation."},
-    "education": [
+    "workshops": [
         {
-            "institution": "Example University",
-            "degree": "M.Sc.",
-            "subject": "Computer Science",
-            "start_date": "2022-09",
-            "end_date": "2024-06",
+            "name": "Reliable browser workflows",
+            "track": "Engineering",
+            "location": "Room A",
+            "start_date": "2027-03-15",
+            "end_date": "2027-03-16",
         },
         {
-            "institution": "Example College",
-            "degree": "B.Sc.",
-            "subject": "Computer Science",
-            "start_date": "2018-09",
-            "end_date": "2022-06",
+            "name": "Accessible web interfaces",
+            "track": "Design",
+            "location": "Room B",
+            "start_date": "2027-03-17",
+            "end_date": "2027-03-18",
         },
     ],
 }
@@ -64,15 +66,15 @@ class DemoHandler(BaseHTTPRequestHandler):
 
 def mapping_for(url):
     labels = {
-        "personal.first_name": "First name",
-        "personal.last_name": "Last name",
-        "personal.email": "Email",
-        "personal.country": "Country",
-        "personal.city": "City",
-        "personal.birth_date": "Birth date",
-        "personal.phone": "Phone",
-        "application.text": "Application text",
-        "personal.contact_permission": "Contact permission (demo)",
+        "data.contact.first_name": "First name",
+        "data.contact.last_name": "Last name",
+        "data.contact.email": "Email",
+        "data.contact.country": "Country",
+        "data.contact.city": "City",
+        "data.registration.event_date": "Event date",
+        "data.contact.phone": "Phone",
+        "data.registration.notes": "Registration notes",
+        "data.registration.contact_permission": "Contact permission (demo)",
     }
     return {
         "version": 1,
@@ -84,23 +86,23 @@ def mapping_for(url):
         ],
         "repeaters": [
             {
-                "collection": "education",
-                "identity": {"role": "group", "name": "{institution} | {degree}"},
-                "identity_fields": ["institution", "degree"],
+                "collection": "data.workshops",
+                "identity": {"role": "group", "name": "{name} | {track}"},
+                "identity_fields": ["name", "track"],
                 "existing_summary": {
                     "role": "region",
-                    "name": "Saved education",
+                    "name": "Saved workshops",
                     "expected_text": "",
                 },
-                "add": {"name": "Add education"},
-                "editor": {"role": "dialog", "name": "Education editor"},
-                "save": {"name": "Save education"},
+                "add": {"name": "Add workshop"},
+                "editor": {"role": "dialog", "name": "Workshop editor"},
+                "save": {"name": "Save workshop"},
                 "fields": {
                     key: {"locator": {"by": "label", "name": label}}
                     for key, label in [
-                        ("institution", "Institution"),
-                        ("degree", "Degree"),
-                        ("subject", "Subject"),
+                        ("name", "Workshop name"),
+                        ("track", "Track"),
+                        ("location", "Location"),
                         ("start_date", "From"),
                         ("end_date", "To"),
                     ]
@@ -123,15 +125,17 @@ def prepare_demo(url):
         "text_sha256": digest(source),
         "kind": "fictional demonstration",
     }
-    for section, values in VALUES.items():
-        if isinstance(values, list):
-            profile[section] = [
-                {k: cell(v, "demo", str(v)) for k, v in row.items()} for row in values
-            ]
-        else:
-            profile[section] = {k: cell(v, "demo", str(v)) for k, v in values.items()}
+
+    def encode(node):
+        if isinstance(node, dict):
+            return {key: encode(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [encode(value) for value in node]
+        return cell(node, "demo", str(node))
+
+    profile["data"] = encode(VALUES)
     mapping = mapping_for(url)
-    write_json(directory / "applicant_profile.json", profile)
+    write_json(directory / "profile.json", profile)
     write_json(directory / "mapping.json", mapping)
     return directory, profile, mapping
 
@@ -151,11 +155,11 @@ def exercise(page, profile, mapping, directory):
     assert not any(r["status"] == "review" for r in report), report
     assert sum(r["status"] == "conflict" for r in report) == 1
     assert page.get_by_label("Last name", exact=True).input_value() == "Existing surname"
-    assert page.get_by_role("region", name="Saved education").get_by_role("group").count() == 2
+    assert page.get_by_role("region", name="Saved workshops").get_by_role("group").count() == 2
     write_json(directory / "fill_report.json", report)
     second = Engine(page, profile, adapter, apply=True).run(mapping)
     assert not any(r["status"] in {"filled", "entry_saved", "review"} for r in second), second
-    assert page.get_by_role("region", name="Saved education").get_by_role("group").count() == 2
+    assert page.get_by_role("region", name="Saved workshops").get_by_role("group").count() == 2
     assert not page.evaluate("window.submitted"), "Application was submitted"
     write_json(directory / "rerun_report.json", second)
     page.evaluate("window.showReport", report)
@@ -173,11 +177,11 @@ def run_demo(headless=False, port=8765):
             launch(url, port=9224, data_dir=directory)
             common = (
                 f"--page-url '{url}' --platform generic --allow-host 127.0.0.1 "
-                f"--endpoint http://127.0.0.1:9224 --profile '{directory / 'applicant_profile.json'}' "
+                f"--endpoint http://127.0.0.1:9224 --profile '{directory / 'profile.json'}' "
                 f"--mapping '{directory / 'mapping.json'}'"
             )
             print(
-                f"In a second terminal:\napplylocal fill {common}\napplylocal fill {common} --apply"
+                f"In a second terminal:\nformlocal fill {common}\nformlocal fill {common} --apply"
             )
             print("Ctrl+C stops the server. Chrome remains open.")
             server.serve_forever()

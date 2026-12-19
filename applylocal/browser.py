@@ -36,7 +36,7 @@ def is_jobbnorge(url):
 
 
 def chrome_executable():
-    configured = os.environ.get("APPLYLOCAL_CHROME")
+    configured = os.environ.get("FORMLOCAL_CHROME") or os.environ.get("APPLYLOCAL_CHROME")
     candidates = (
         [configured]
         if configured
@@ -57,7 +57,7 @@ def chrome_executable():
     for candidate in candidates:
         if candidate and os.path.isfile(candidate):
             return candidate
-    raise ValueError("Chrome not found. Set APPLYLOCAL_CHROME to its executable path.")
+    raise ValueError("Chrome not found. Set FORMLOCAL_CHROME to its executable path.")
 
 
 def launch(url, port=9223, data_dir=DATA):

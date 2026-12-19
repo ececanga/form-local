@@ -29,5 +29,5 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m pytest -q
-      - run: applylocal demo --headless
+      - run: formlocal demo --headless
       - run: python -m build

@@ -1,237 +1,231 @@
-# ApplyLocal
+# FormLocal
 
-[![CI](https://github.com/ececanga/apply-local/actions/workflows/ci.yml/badge.svg)](https://github.com/ececanga/apply-local/actions/workflows/ci.yml)
+[![CI](https://github.com/ececanga/form-local/actions/workflows/ci.yml/badge.svg)](https://github.com/ececanga/form-local/actions/workflows/ci.yml)
 
-**Source-backed application form assistance, with the applicant in control.**
+**Local browser form automation with evidence, preview and human review.**
 
-ApplyLocal uses Python and Playwright to inspect recruitment forms, preview changes,
-fill verified information and leave the browser open for review. Documents, applicant
-profiles, reports and browser authentication stay on your machine. No LLM service or
-cloud document processing is required.
+FormLocal uses Python and Playwright to inspect web forms and fill verified data.
+Bring your own JSON, local documents and reviewed mappings. Keep source evidence,
+profiles, reports and Chrome authentication on your machine. Final submission is manual.
 
-Built from a real PhD application workflow on Jobbnorge, then separated into a reusable
-engine and platform adapters. The original applicant data is not included.
+Use it for event registrations, supplier intake, profile updates and other structured
+data-entry workflows. Job applications are one supported use case through a dedicated
+Jobbnorge adapter. This project was originally called ApplyLocal.
 
-> Alpha software: use the dry run, inspect the mapping and review every application.
-> ApplyLocal never clicks the final application submission control.
+> Alpha software. A form needs an approved host and reviewed mapping; FormLocal does
+> not automatically understand every website. There is no LLM service, cloud OCR or telemetry.
 
-![Synthetic application demo](docs/assets/demo.png)
+![Fictional event registration demo](docs/assets/demo.png)
 
-## Why this project
+## What it demonstrates
 
-Application forms repeat the same information but rarely use the same controls.
-The hard parts are safe reuse, uncertain source data, existing user edits, dynamic
-dropdowns and repeated histories. ApplyLocal treats each proposed value as a claim
-that needs evidence, rather than assuming every blank should be filled.
+- A domain-independent `data` tree: nested fields, numeric and boolean values,
+  multiple selections, and arbitrary repeatable records.
+- Local JSON/PDF/DOCX/TXT/Markdown ingestion, source quotations and file hashes.
+  Imported candidates require explicit review before they can be filled.
+- Accessible Playwright locators and semantic group scopes, including open shadow roots.
+- Dry runs by default, exact option matching, native constraints, date precision,
+  dependent dropdowns and post-write readback.
+- Existing-value conflict protection, reviewed replacements and duplicate prevention.
+- A separate Chrome profile, manual login and final submission, and local audit reports.
+- Platform adapters that customize discovery and editor workflows without changing
+  the evidence or fill engine.
 
-- Extract PDF, DOCX, TXT and Markdown locally; extracted candidates require review.
-- Keep a reusable applicant profile with source quotations, hashes and review history.
-- Discover form controls through labels, roles, semantic groups and open shadow roots.
-- Preview by default; use `--apply` to write and read back verified values.
-- Preserve differing existing values; replacements require the exact reviewed old value.
-- Handle native dates, custom menus, dependent dropdowns and configured repeated entries.
-- Save supported CV records without submitting the application.
-- Stop for missing evidence, ambiguity, changed sources, authentication or visible challenges.
+## Install and try the demo
 
-## Platform support
-
-| Platform | Status |
-| --- | --- |
-| Jobbnorge | Dedicated adapter for the observed CV editor; education, employment, languages, certifications, references and commissions. Used in a real application. Site changes or other locales may require updates. |
-| Other accessible forms | Generic adapter with exact hostname approval and a reviewed mapping. Field filling is reusable; platform workflows are not automatically understood. |
-| Varbi, ReachMee, Workday | Dedicated adapters are planned, not implemented or live-tested. |
-
-## Install
-
-Python 3.11+ and Google Chrome are required for real applications.
+Python 3.11+ is required. Google Chrome is used for real forms; isolated Chromium is
+used for tests and the synthetic demo.
 
 ```sh
-git clone https://github.com/ececanga/apply-local.git
-cd apply-local
+git clone https://github.com/ececanga/form-local.git
+cd form-local
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
 python -m playwright install chromium
+formlocal demo --headless
 ```
 
-Chromium is used for tests and the synthetic demo. Real applications use a separate
-Google Chrome profile. Set `APPLYLOCAL_CHROME` if Chrome is not found automatically.
-The launcher includes macOS, Linux and Windows paths; automated CI runs on Linux.
+The demo serves a fictional event-registration form on loopback. It previews and
+fills contact and registration data, selects two workshop records, preserves an
+intentional surname conflict and runs again without adding duplicates. It checks
+that the form is never submitted. Reports and a screenshot go to `.local-data/demo/`.
 
-## Try it without an account
+For an interactive demonstration, run `formlocal demo`. It opens a dedicated Chrome
+window and prints preview/fill commands to use in a second terminal. Ctrl+C stops
+the local server; Chrome stays open. No credentials or external service are needed.
+The [supplier-intake fixture](tests/fixtures/vendor_intake.html) additionally exercises
+numeric fields, multiple selections and dependent dropdowns in browser tests.
+
+## Fill a form from your own data
+
+**1. Import structured values or create an empty profile.**
 
 ```sh
-applylocal demo --headless
+formlocal extract '/path/to/company-data.json'
+# Alternatively: formlocal init
 ```
 
-This serves a local fictional form, previews the changes, fills verified synthetic
-values, saves two education entries and runs again to check duplicate prevention.
-It intentionally preserves one conflicting surname. Reports and a screenshot go to
-`.local-data/demo/`. Nothing is sent to a recruitment service.
-
-For an interactive demonstration:
-
-```sh
-applylocal demo
-```
-
-The command opens a dedicated Chrome window and keeps the local server running until
-Ctrl+C. The synthetic profile and mapping remain separate from your applicant profile.
-Use the printed commands in a second terminal to preview and fill the demo.
-
-## Use your own application
-
-**1. Open Chrome and log in yourself.** Replace the example ID with your application.
-
-```sh
-applylocal browser --url 'https://jobseeker.jobbnorge.no/client/apply/123456/cv'
-```
-
-The default debugging port is `9223`. An ordinary Chrome session cannot be attached
-retroactively. ApplyLocal does not copy cookies from your regular Chrome profile.
-Do not enable Chrome sync in the dedicated profile. Handle login, MFA and CAPTCHA
-manually. Keep the application tab open.
-
-**2. Extract your documents and review the candidates.**
-
-```sh
-applylocal extract '/path/to/CV.pdf' '/path/to/motivation-letter.docx'
-applylocal review personal.first_name Alex --note 'Confirmed by applicant'
-applylocal review personal.last_name Example --note 'Confirmed by applicant'
-applylocal review education.0.start_date 2022-09 --note 'Applicant confirmed September 2022'
-```
-
-Review `.local-data/applicant_profile.json` and the original documents. The parser
-recognizes common layouts, not arbitrary CVs. Candidates start as `needs_review`
-and cannot be filled until confirmed. Conflicts preserve alternatives. Confirm each
-field needed by the form, including descriptions and separate language levels.
-Dates are never expanded from a year into invented months or days.
-
-To start without extraction, use `applylocal init`, then `review` to add fields and
-ordered entries such as `employment.0.employer`. Personal declarations and consent
-choices require explicit confirmation; a boolean can be recorded with `--json-value`.
-A scheduled exam is not an awarded certification.
-
-**3. Inspect and preview.**
-
-```sh
-applylocal inspect --page-url 'https://jobseeker.jobbnorge.no/client/apply/123456/cv'
-applylocal fill --page-url 'https://jobseeker.jobbnorge.no/client/apply/123456/cv'
-```
-
-Inspection writes `.local-data/inventory.json` and suggested `mapping.json`. It
-preserves an existing mapping and writes new suggestions to `mapping.suggested.json`.
-Review the exact labels, sources and scopes before proceeding. The fill command
-writes `.local-data/dry_run_report.json` and does not alter field values.
-
-For Jobbnorge's repeated CV editors:
-
-```sh
-applylocal cv --page-url 'https://jobseeker.jobbnorge.no/client/apply/123456/cv'
-applylocal cv --page-url 'https://jobseeker.jobbnorge.no/client/apply/123456/cv' --sections education employment --apply
-```
-
-A local journal ties saved entries to source fingerprints and section snapshots.
-Existing entries without a journal require reconciliation; they are never assumed
-correct or overwritten. Keep `cv_progress.json` with the profile. Custom month
-controls are checked against both their bound value and the persisted summary.
-The dedicated CV adapter currently expects closed month/year periods; ongoing
-education or employment remains for manual review until its current-role controls
-have been inspected and mapped. The generic engine supports explicit boolean mappings.
-
-**4. Fill reviewed fields and finish manually.**
-
-```sh
-applylocal fill --page-url 'https://jobseeker.jobbnorge.no/client/apply/123456/cv' --apply
-```
-
-Review `.local-data/fill_report.json` and the visible form. File uploads are manual.
-Navigate between steps yourself and keep a separate mapping per step using
-`--mapping .local-data/personal-mapping.json`. Submit the application yourself.
-Chrome is left open on normal completion and errors.
-
-Exit codes: `0` completed; `1` stopped with a private error report; `2` one or more
-fields need review or conflict resolution. A preview may report an unresolved
-child dropdown until its parent has been selected during an explicitly applied run.
-
-## Generic forms and mappings
-
-For another site, explicitly approve its exact host on **each browser/inspect/fill command**:
-
-```sh
-applylocal browser --url 'https://careers.example.org/application' --platform generic --allow-host careers.example.org
-applylocal inspect --page-url 'https://careers.example.org/application' --platform generic --allow-host careers.example.org
-applylocal fill --page-url 'https://careers.example.org/application' --platform generic --allow-host careers.example.org
-```
-
-Inspect that platform's actual editor before applying. No wildcard domains or fuzzy
-option matching are used. HTTP is accepted only for loopback demo addresses.
+A JSON source is an object with lowercase snake_case keys. It may contain nested
+objects, scalar values, lists of scalar choices, or lists of record objects:
 
 ```json
 {
-  "path": "personal.first_name",
+  "company": {"legal_name": "Example Instruments", "registration_id": "EX-42"},
+  "contact": {"email": "contact@example.test"},
+  "services": {"tags": ["Calibration", "Maintenance"], "team_size": 12},
+  "offices": [{"name": "Main office", "city": "Example City"}]
+}
+```
+
+The profile places these values under `data`, so a field path is
+`data.company.legal_name` or `data.offices.0.city`. Imported fields start as
+`needs_review`. Missing values, conflicting sources and incompatible data shapes
+are not guessed or silently combined.
+
+PDF/DOCX/TXT/Markdown files are extracted locally. Common CV layouts have additional
+recruitment-specific heuristics; arbitrary prose is retained for review rather than
+advertised as automatic semantic extraction. Image-only PDFs need local OCR or
+manual transcription. The supplied [vendor data](examples/vendor_data.json) is fictional.
+
+**2. Confirm values against their sources.**
+
+```sh
+formlocal review data.company.legal_name 'Example Instruments' --note 'Checked against company record'
+formlocal review data.services.team_size 12 --json-value --note 'Confirmed team size'
+formlocal review data.services.tags '["Calibration", "Maintenance"]' --json-value --note 'Confirmed services'
+```
+
+Review `.local-data/profile.json` alongside the original documents. Confirm each
+needed field, including every repeated record. `review` records local evidence and
+retains previous values. It can also add omitted fields or records in index order.
+Only confirm facts you know. Null remains missing information; year-only dates are
+never expanded into invented months or days. Personal declarations and consent
+choices require explicit boolean confirmation.
+
+**3. Open the site and log in manually.**
+
+```sh
+formlocal browser --url 'https://forms.example.org/vendor' --allow-host forms.example.org
+```
+
+Approve the exact hostname on each browser/inspect/fill command. Wildcard domains
+are refused. HTTPS is required except for loopback demo addresses. Known Jobbnorge
+hosts are recognized automatically. Set `FORMLOCAL_CHROME` if Chrome is not found.
+
+The default debugging port is `9223`. An ordinary Chrome session cannot be attached
+retroactively. FormLocal never copies cookies from your regular profile. Keep sync
+disabled in the dedicated profile; handle login, MFA and CAPTCHA yourself.
+The launcher includes macOS, Linux and Windows paths; automated CI runs on Linux.
+
+**4. Inspect, review the mapping, then preview.**
+
+```sh
+formlocal inspect --page-url 'https://forms.example.org/vendor' --allow-host forms.example.org
+formlocal fill --page-url 'https://forms.example.org/vendor' --allow-host forms.example.org
+```
+
+Inspection writes `.local-data/inventory.json` and `mapping.json`. When a profile is
+available, suggestions use actual field keys and configured aliases. Duplicate leaf
+names, unknown labels and repeatable-record editors require explicit mapping.
+An existing mapping is preserved; new suggestions go to `mapping.suggested.json`.
+
+The default fill command only produces `.local-data/dry_run_report.json`. A dependent
+child dropdown may remain unresolved during preview until its parent is selected
+in an applied run. Review sources, locators, field constraints and the report.
+
+**5. Apply reviewed changes and finish yourself.**
+
+```sh
+formlocal fill --page-url 'https://forms.example.org/vendor' --allow-host forms.example.org --apply
+```
+
+Read `.local-data/fill_report.json` and inspect the visible form. Matching existing
+values are skipped; conflicting values are preserved. Chrome stays open on normal
+completion and errors. Upload attachments and perform final submission manually.
+Saving a configured record may persist it on the site. Sites may also autosave on
+normal input events, so `--apply` is always an explicit decision.
+
+Exit codes: `0` completed; `1` stopped with details in a private error report;
+`2` at least one field needs review or conflict resolution.
+
+## Mappings and repeated records
+
+A binding ties a source field to an exact accessible locator:
+
+```json
+{
+  "path": "data.company.legal_name",
   "locator": {
-    "by": "label",
-    "name": "First name",
-    "scope": {"role": "group", "name": "Personal information"}
+    "by": "label", "name": "Legal name",
+    "scope": {"role": "group", "name": "Company"}
   }
 }
 ```
 
-Mappings bind one exact page URL. Fields are processed in order, so a dependent
-selector follows its parent. Ambiguous labels need a unique semantic scope; there
-are no positional or CSS action fallbacks. Native select options must match exactly.
-Custom comboboxes can specify `searchable: true`. Cross-origin frames outside the
-adapter's approved hosts are excluded.
+A mapping belongs to one exact page URL. Process parents before dependent selectors.
+Ambiguous labels need a unique group/dialog scope; there are no positional or CSS
+action fallbacks. Custom searchable comboboxes may use `searchable: true`.
+Cross-origin frames outside the adapter's approved hosts are excluded.
 
-Date options: `date_format` supports `YYYY`, `YYYY-MM`, `MM/YYYY`, `DD.MM.YYYY`,
-`DD/MM/YYYY` and `YYYY-MM-DD`; `date_part` supports separate year/month/day controls.
-Use `option_map` for explicitly reviewed site terminology. To replace a conflicting
-value, set `replace_if` to the exact reviewed current value (an array of option
-values for native selects). If it changes before filling, replacement is refused. For an already selected radio group, `replace_if` must match the existing choice's label; clearing a checked checkbox requires `replace_if: true`.
+Native options must match exactly. Use `option_map` only for reviewed translations
+or site terminology. Dates support `YYYY`, `YYYY-MM`, `MM/YYYY`, `DD.MM.YYYY`,
+`DD/MM/YYYY`, `YYYY-MM-DD`, or a separate `date_part` for year/month/day controls.
+No value is truncated to satisfy a site limit.
 
-Generic repeated entries need reviewed `identity`, `identity_fields`, `existing_summary`,
-`add`, `editor`, `fields` and optional `save` configuration. See
-[the synthetic mapping](examples/mapping.json) and [adapter development](docs/adapters.md).
-A missing save mapping leaves the entry open for manual saving.
+Replacing a conflict requires `replace_if` matching the exact current value (an
+array of option values for native selects). For radio groups it must match the
+selected choice's label; clearing an already checked checkbox needs `replace_if: true`.
+Concurrent changes detected during preflight stop that write.
+
+Repeaters accept any record-list path such as `data.workshops` or `data.offices`.
+Configure an accessible identity, identity fields, a reviewed existing-summary marker,
+Add action, editor scope, fields and optional scoped Save action. Unknown existing
+records or a changed summary stop additions. Missing mapped source fields stop
+before opening an editor. Without a Save mapping the record stays open for manual saving.
+See [the working demo mapping](examples/mapping.json) and [adapter development](docs/adapters.md).
+
+## Adapter support
+
+| Workflow | Status |
+| --- | --- |
+| Generic accessible forms | Domain-independent data and reviewed semantic mappings; tested with fictional event registration and supplier intake. Each real site still needs inspection. |
+| Jobbnorge | Dedicated CV editor used in a real application; education, employment, languages, certifications, references and commissions. See [the Jobbnorge guide](docs/jobbnorge.md). |
+| Varbi, ReachMee, Workday | Dedicated workflows are not implemented or live-tested. |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    D[Local documents] --> E[Offline extraction]
-    E --> P[Applicant profile + evidence]
-    R[Applicant review] --> P
-    C[Chrome / manual login] --> I[Semantic inventory]
-    I --> A[Platform adapter]
+    J[Local JSON and documents] --> E[Ingestion and source evidence]
+    E --> P[Reusable data profile]
+    U[User confirmation] --> P
+    C[Chrome with manual login] --> I[Semantic form inventory]
+    I --> A[Generic or platform adapter]
     A --> M[Reviewed mapping]
     P --> F[Validation and fill engine]
     M --> F
-    F --> T[Local audit report]
+    F --> R[Local audit report]
     F --> C
-    C --> U[Applicant review and manual submission]
+    C --> H[Human review and final submission]
 ```
-
-Document parsing, evidence verification, browser connection, DOM inventory, write
-policy and platform editor workflows are separate modules. New adapters implement
-URL approval and mapping suggestions without changing the core fill engine.
 
 ## Privacy and boundaries
 
-- No applicant data, original documents, sessions or production screenshots are in this repository.
-- Runtime artifacts live under Git-ignored `.local-data/`, with POSIX `0700` directories
-  and `0600` files. Windows users should also use a private OS account and suitable ACLs.
-- Profile/mapping CLI paths must remain within the configured local data directory.
-  `APPLYLOCAL_DATA_DIR` can change it; keep that directory outside synced or public folders
-  and add your own Git ignore rule if using a custom location.
-- There are no model APIs, analytics or cloud OCR calls. Browser traffic still goes to
-  the site you opened. The demo and tests use only fictional information.
-- Debugging endpoints are loopback-only. Local processes with access to the debugging
-  port can control that Chrome session; close the dedicated browser when finished.
-- ApplyLocal does not bypass authentication, CAPTCHA or site restrictions. It does
-  not click final Submit/Send/Apply controls or call `form.submit()`.
-- Entry saves can persist records on the recruitment site. Sites may also autosave on
-  normal input events. This is why `--apply` and review remain explicit.
+- Runtime data stays under Git-ignored `.local-data/`. POSIX directories/files use
+  `0700`/`0600`; Windows users should also use suitable account permissions and ACLs.
+- Profile and mapping CLI paths must remain inside the data directory.
+  `FORMLOCAL_DATA_DIR` changes it; keep custom directories private, outside synced
+  folders and excluded from Git. `FORMLOCAL_CHROME` configures the browser executable.
+- No original documents, personal profiles, sessions or production screenshots are
+  in this repository. Public examples, fixtures and the screenshot are fictional.
+- No model APIs, analytics or cloud OCR are called. Real browser traffic still goes
+  to the site you opened. Tests and the demo do not use real recruitment accounts.
+- CDP endpoints must be loopback-only. Local processes with port access can control
+  that Chrome session. Close the dedicated browser when finished.
+- Authentication, CAPTCHA, attachments and final submission remain manual. FormLocal
+  does not bypass security controls, click final Submit/Send/Apply controls or call
+  `form.submit()`. Record saves and a site's own autosave behavior are distinct.
 
 ## Development
 
@@ -239,21 +233,31 @@ URL approval and mapping suggestions without changing the core fill engine.
 python -m pytest -q
 ruff check .
 ruff format --check .
+formlocal demo --headless
 python -m build
 ```
 
-Tests cover dry runs, conflict preservation, evidence tampering, date precision,
-dynamic dropdowns, duplicate labels, custom month controls, repeated entries and
-submission blocking. The CI workflow runs the synthetic browser tests on Linux.
+CI runs browser regression tests, public-artifact checks, lint, the fictional demo
+and packaging on Python 3.11 and 3.13. See [CONTRIBUTING.md](CONTRIBUTING.md) before
+sharing a fixture or report. Never attach real data or browser profiles.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before sharing fixtures or reports. Use only
-fictional data and never attach your real applicant profile or Chrome directory.
+## Migrating from ApplyLocal
 
-## Roadmap
+`formlocal` is the primary command; `applylocal` remains a compatible alias. Existing
+schema-v1 profiles and Jobbnorge field paths still work. If `profile.json` does not
+exist, CLI commands can find the old `.local-data/applicant_profile.json`. The old
+`APPLYLOCAL_DATA_DIR` and `APPLYLOCAL_CHROME` variables remain fallback aliases.
+The Python module is still `applylocal` so existing imports keep working.
 
-- Dedicated Varbi, ReachMee and Workday adapters, backed by synthetic fixtures and
-  inspection of each platform's actual workflows.
-- Broader document layouts and optional fully local OCR.
-- More adapter locales and stronger persisted-record reconciliation.
+An existing clone can keep its local folder name. Update its remote with:
 
-This is an independent portfolio project and is not affiliated with recruitment platforms.
+```sh
+git remote set-url origin https://github.com/ececanga/form-local.git
+```
+
+## Next steps
+
+More platform-specific workflows, optional fully local OCR, additional locales and
+richer reconciliation for existing saved records. These are plans, not current claims.
+
+Independent software portfolio project; not affiliated with recruitment platforms.

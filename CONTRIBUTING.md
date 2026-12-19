@@ -11,9 +11,9 @@ credentials. Do not use real application pages for CI.
 
 An adapter should approve exact domains, suggest semantic locators and stop on
 ambiguity. Include tests for existing records, conflicting values and final-action
-blocking. Keep CAPTCHA, authentication, file upload and final application submission
+blocking. Keep CAPTCHA, authentication, file upload and final form submission
 manual. Describe which platform version/locale was observed and which behavior is
 only covered by synthetic tests.
 
-Do not add fuzzy option selection, speculative applicant information or automatic
+Do not add fuzzy option selection, speculative source values or automatic
 submission. Favor a clear review item over a guess.

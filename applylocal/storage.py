@@ -5,7 +5,13 @@ from pathlib import Path
 
 # Resolve from the working directory, never inside an installed Python package.
 DATA = (
-    Path(os.environ.get("APPLYLOCAL_DATA_DIR", Path.cwd() / ".local-data")).expanduser().resolve()
+    Path(
+        os.environ.get(
+            "FORMLOCAL_DATA_DIR", os.environ.get("APPLYLOCAL_DATA_DIR", Path.cwd() / ".local-data")
+        )
+    )
+    .expanduser()
+    .resolve()
 )
 
 
@@ -39,6 +45,6 @@ def private_destination(path):
     path = Path(path).expanduser().resolve()
     if not path.is_relative_to(DATA.resolve()):
         raise ValueError(
-            "Store applicant profiles, mappings and reports inside the local data directory (excluded from Git)."
+            "Store profiles, mappings and reports inside the local data directory (excluded from Git)."
         )
     return path

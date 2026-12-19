@@ -1,4 +1,4 @@
-# Adding a recruitment platform
+# Adding a form platform
 
 The generic adapter is deliberately small. It approves exact hosts and matches
 recognized accessible labels. A dedicated adapter can customize those rules and
@@ -25,14 +25,14 @@ For automatic selection, update `adapter_for` with an exact URL guard.
 
 1. Inspect a manually authenticated page. Keep the real inventory local.
 2. Reproduce the relevant controls in a fictional fixture. Do not copy real page
-   content, applicant details, proprietary scripts or session tokens into tests.
+   content, personal details, proprietary scripts or session tokens into tests.
 3. Use exact labels and roles; duplicate names need a unique group/dialog scope.
 4. Order dependent fields after their parents and wait for actual options.
 5. Inventory existing repeated entries. Bind additions to a reviewed summary; do
    not infer an empty history from a missing or unrecognized selector.
 6. Fill each field through `Engine.fill_one` so source and overwrite checks apply.
 7. Save only a scoped record editor through `Engine.click_entry_action`. Final
-   application submission is outside the adapter contract.
+   form submission is outside the adapter contract.
 8. Verify saved values independently of the widget display. Jobbnorge demonstrates
    why a displayed month and the application's bound month can differ.
 9. Stop on source changes, unexpected navigation, ambiguity or a changed summary.

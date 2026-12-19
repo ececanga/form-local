@@ -3,6 +3,7 @@
 import re
 from typing import Protocol
 from urllib.parse import urlparse
+from ..sources import is_cell
 
 
 class Adapter(Protocol):
@@ -10,7 +11,7 @@ class Adapter(Protocol):
 
     def accepts(self, url: str) -> bool: ...
 
-    def suggest(self, inventory: dict) -> dict: ...
+    def suggest(self, inventory: dict, profile: dict | None = None) -> dict: ...
 
 
 def label_key(value):
@@ -32,6 +33,21 @@ def safe_url(url):
         )
     except ValueError:
         return False
+
+
+def flat_profile_fields(profile):
+    """Suggest scalar fields only; repeatable records require explicit identity mappings."""
+
+    def walk(node, prefix):
+        if is_cell(node):
+            yield prefix
+        elif isinstance(node, dict):
+            for key, child in node.items():
+                yield from walk(child, f"{prefix}.{key}")
+
+    for root, value in profile.items():
+        if root not in {"sources", "issues", "schema_version"}:
+            yield from walk(value, root)
 
 
 class SemanticAdapter:
@@ -63,9 +79,15 @@ class SemanticAdapter:
             return False
         return urlparse(url).hostname.lower().rstrip(".") in self.allowed_hosts
 
-    def suggest(self, inventory):
+    def suggest(self, inventory, profile=None):
         if not self.accepts(inventory["url"]):
-            raise ValueError("Application URL is outside the adapter allowlist")
+            raise ValueError("Form URL is outside the adapter allowlist")
+        aliases = self.aliases
+        if profile is not None:
+            aliases = {
+                path: [*self.aliases.get(path, []), path.rsplit(".", 1)[-1].replace("_", " ")]
+                for path in flat_profile_fields(profile)
+            }
         bindings, unmapped = [], []
         for frame in inventory["frames"]:
             for field in frame["fields"]:
@@ -73,8 +95,8 @@ class SemanticAdapter:
                     continue
                 paths = [
                     path
-                    for path, aliases in self.aliases.items()
-                    if label_key(field["label"]) in {label_key(a) for a in aliases}
+                    for path, names in aliases.items()
+                    if label_key(field["label"]) in {label_key(a) for a in names}
                 ]
                 if len(paths) == 1 and field["locator"]:
                     spec = dict(field["locator"])

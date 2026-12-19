@@ -17,10 +17,10 @@ def check(paths):
         if (
             ".local-data" in path.parts
             or ".env" in path.name
-            or path.suffix in forbidden_suffixes
+            or path.suffix.lower() in forbidden_suffixes
             or path.name in runtime_names
             or path.name.endswith("_report.json")
-            or path.name in {"applicant_profile.json", "mapping.json"}
+            or path.name in {"profile.json", "applicant_profile.json", "mapping.json"}
             and "examples" not in path.parts
         ):
             issues.append(f"{path}: runtime/personal artifact must remain local")

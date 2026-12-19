@@ -4,63 +4,63 @@
   "page_url": "http://127.0.0.1:8765/",
   "bindings": [
     {
-      "path": "personal.first_name",
+      "path": "data.contact.first_name",
       "locator": {
         "by": "label",
         "name": "First name"
       }
     },
     {
-      "path": "personal.last_name",
+      "path": "data.contact.last_name",
       "locator": {
         "by": "label",
         "name": "Last name"
       }
     },
     {
-      "path": "personal.email",
+      "path": "data.contact.email",
       "locator": {
         "by": "label",
         "name": "Email"
       }
     },
     {
-      "path": "personal.country",
+      "path": "data.contact.country",
       "locator": {
         "by": "label",
         "name": "Country"
       }
     },
     {
-      "path": "personal.city",
+      "path": "data.contact.city",
       "locator": {
         "by": "label",
         "name": "City"
       }
     },
     {
-      "path": "personal.birth_date",
+      "path": "data.registration.event_date",
       "locator": {
         "by": "label",
-        "name": "Birth date"
+        "name": "Event date"
       }
     },
     {
-      "path": "personal.phone",
+      "path": "data.contact.phone",
       "locator": {
         "by": "label",
         "name": "Phone"
       }
     },
     {
-      "path": "application.text",
+      "path": "data.registration.notes",
       "locator": {
         "by": "label",
-        "name": "Application text"
+        "name": "Registration notes"
       }
     },
     {
-      "path": "personal.contact_permission",
+      "path": "data.registration.contact_permission",
       "locator": {
         "by": "label",
         "name": "Contact permission (demo)"
@@ -69,47 +69,47 @@
   ],
   "repeaters": [
     {
-      "collection": "education",
+      "collection": "data.workshops",
       "identity": {
         "role": "group",
-        "name": "{institution} | {degree}"
+        "name": "{name} | {track}"
       },
       "identity_fields": [
-        "institution",
-        "degree"
+        "name",
+        "track"
       ],
       "existing_summary": {
         "role": "region",
-        "name": "Saved education",
+        "name": "Saved workshops",
         "expected_text": ""
       },
       "add": {
-        "name": "Add education"
+        "name": "Add workshop"
       },
       "editor": {
         "role": "dialog",
-        "name": "Education editor"
+        "name": "Workshop editor"
       },
       "save": {
-        "name": "Save education"
+        "name": "Save workshop"
       },
       "fields": {
-        "institution": {
+        "name": {
           "locator": {
             "by": "label",
-            "name": "Institution"
+            "name": "Workshop name"
           }
         },
-        "degree": {
+        "track": {
           "locator": {
             "by": "label",
-            "name": "Degree"
+            "name": "Track"
           }
         },
-        "subject": {
+        "location": {
           "locator": {
             "by": "label",
-            "name": "Subject"
+            "name": "Location"
           }
         },
         "start_date": {

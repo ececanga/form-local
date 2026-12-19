@@ -1,1 +1,1 @@
-"""Local, source-backed recruitment form assistant."""
+"""FormLocal browser form automation; historical module name retained for compatibility."""

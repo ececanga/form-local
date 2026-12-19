@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "apply-local"
-version = "0.1.0"
-description = "Local, source-backed recruitment form assistance with Python and Playwright"
+name = "form-local"
+version = "0.2.0"
+description = "Local browser form automation with source-backed data, preview and conflict protection"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -17,6 +17,7 @@ classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Pytho
 dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1,<2"]
 
 [project.scripts]
+formlocal = "applylocal.cli:main"
 applylocal = "applylocal.cli:main"
 
 [tool.setuptools.packages.find]

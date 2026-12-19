@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><title>Fictional vendor intake</title>
+<form onsubmit="event.preventDefault();window.submitted=true">
+<fieldset><legend>Company</legend>
+<label>Legal name<input></label><label>Registration id<input></label>
+</fieldset>
+<fieldset><legend>Contact</legend>
+<label>Email<input type="email"></label>
+<label for="country">Country</label><select id="country" onchange="setTimeout(()=>document.getElementById('city').innerHTML='<option value=&quot;&quot;>Select</option><option>Example City</option>',100)"><option value="">Select</option><option>Exampleland</option></select>
+<label for="city">City</label><select id="city"><option value="">Select</option></select>
+</fieldset>
+<label for="tags">Tags</label><select id="tags" multiple><option>Calibration</option><option>Maintenance</option><option>Consulting</option></select>
+<label>Team size<input type="number" min="1" max="1000"></label>
+<label>Contact permission<input type="checkbox"></label>
+<button>Submit registration</button>
+</form></html>

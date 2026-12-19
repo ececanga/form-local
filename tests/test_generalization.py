@@ -134,8 +134,8 @@ def test_synthetic_demo_is_idempotent_and_does_not_submit(browser, tmp_path, mon
 
 
 def test_public_examples_are_explicitly_fictional():
-    profile = json.loads(Path("examples/applicant_profile.json").read_text())
-    assert profile["personal"]["email"]["value"].endswith(".test")
+    profile = json.loads(Path("examples/profile.json").read_text())
+    assert profile["data"]["contact"]["email"]["value"].endswith(".test")
     assert all(not source["path"].startswith("/") for source in profile["sources"].values())
     assert json.loads(Path("examples/mapping.json").read_text()) == mapping_for(
         "http://127.0.0.1:8765/"

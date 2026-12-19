@@ -1,0 +1,215 @@
+{
+  "schema_version": 2,
+  "sources": {
+    "demo": {
+      "path": ".local-data/demo/synthetic-source.txt",
+      "text_path": ".local-data/demo/synthetic-source.txt",
+      "sha256": "a8c15fc08b4abcb9e7c744afc80c573ffab398f34279e741389bcfcf15c94560",
+      "text_sha256": "a8c15fc08b4abcb9e7c744afc80c573ffab398f34279e741389bcfcf15c94560",
+      "kind": "fictional demonstration"
+    }
+  },
+  "data": {
+    "contact": {
+      "first_name": {
+        "value": "Alex",
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "Alex"
+          }
+        ]
+      },
+      "last_name": {
+        "value": "Example",
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "Example"
+          }
+        ]
+      },
+      "email": {
+        "value": "alex@example.test",
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "alex@example.test"
+          }
+        ]
+      },
+      "country": {
+        "value": "Exampleland",
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "Exampleland"
+          }
+        ]
+      },
+      "city": {
+        "value": "Example City",
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "Example City"
+          }
+        ]
+      },
+      "phone": {
+        "value": "+15550100200",
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "+15550100200"
+          }
+        ]
+      }
+    },
+    "registration": {
+      "event_date": {
+        "value": "2027-03-15",
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "2027-03-15"
+          }
+        ]
+      },
+      "notes": {
+        "value": "Interested in reliable browser automation.",
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "Interested in reliable browser automation."
+          }
+        ]
+      },
+      "contact_permission": {
+        "value": true,
+        "status": "verified",
+        "evidence": [
+          {
+            "source": "demo",
+            "quote": "True"
+          }
+        ]
+      }
+    },
+    "workshops": [
+      {
+        "name": {
+          "value": "Reliable browser workflows",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "Reliable browser workflows"
+            }
+          ]
+        },
+        "track": {
+          "value": "Engineering",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "Engineering"
+            }
+          ]
+        },
+        "location": {
+          "value": "Room A",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "Room A"
+            }
+          ]
+        },
+        "start_date": {
+          "value": "2027-03-15",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "2027-03-15"
+            }
+          ]
+        },
+        "end_date": {
+          "value": "2027-03-16",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "2027-03-16"
+            }
+          ]
+        }
+      },
+      {
+        "name": {
+          "value": "Accessible web interfaces",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "Accessible web interfaces"
+            }
+          ]
+        },
+        "track": {
+          "value": "Design",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "Design"
+            }
+          ]
+        },
+        "location": {
+          "value": "Room B",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "Room B"
+            }
+          ]
+        },
+        "start_date": {
+          "value": "2027-03-17",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "2027-03-17"
+            }
+          ]
+        },
+        "end_date": {
+          "value": "2027-03-18",
+          "status": "verified",
+          "evidence": [
+            {
+              "source": "demo",
+              "quote": "2027-03-18"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "issues": []
+}

@@ -1,9 +1,11 @@
-# Applicant information and persistent Chrome authentication always stay local.
+# Source data and persistent Chrome authentication always stay local.
 .local-data/
 .env
 .env.*
 !.env.example
 applicant_profile*.json
+profile*.json
+source-data*.json
 inventory*.json
 mapping*.json
 *report.json

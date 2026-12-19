@@ -18,42 +18,38 @@ from .storage import DATA, private_destination, read_json, write_json
 
 def parser():
     root = argparse.ArgumentParser(
-        description="ApplyLocal: local, source-backed form assistance. Never submits applications."
+        description="FormLocal: local, source-backed browser form automation. Final submission stays manual."
     )
-    root.add_argument("--version", action="version", version="apply-local 0.1.0")
+    root.add_argument("--version", action="version", version="form-local 0.2.0")
     sub = root.add_subparsers(dest="command", required=True)
     start = sub.add_parser("browser", help="Launch dedicated Chrome for manual login")
-    start.add_argument(
-        "--url", required=True, help="Application URL; no applicant-specific default"
-    )
+    start.add_argument("--url", required=True, help="Exact URL of the form to open")
     start.add_argument("--port", type=int, default=9223)
-    init = sub.add_parser("init", help="Create an empty local applicant profile")
-    init.add_argument("--output", type=Path, default=DATA / "applicant_profile.json")
+    init = sub.add_parser("init", help="Create an empty local data profile")
+    init.add_argument("--output", type=Path, default=DATA / "profile.json")
     ext = sub.add_parser(
-        "extract", help="Extract PDF/DOCX/TXT/Markdown candidates locally; review required"
+        "extract", help="Extract JSON/PDF/DOCX/TXT/Markdown locally; review required"
     )
     ext.add_argument("documents", nargs="+", type=Path)
-    ext.add_argument("--output", type=Path, default=DATA / "applicant_profile.json")
+    ext.add_argument("--output", type=Path, default=DATA / "profile.json")
     ext.add_argument("--replace", action="store_true", help="Replace an existing extracted profile")
-    review = sub.add_parser(
-        "review", help="Record an applicant-confirmed value with local evidence"
-    )
-    review.add_argument("path", help="For example: personal.first_name or education.0.institution")
+    review = sub.add_parser("review", help="Record a user-confirmed value with local evidence")
+    review.add_argument("path", help="For example: data.company.name or data.offices.0.city")
     review.add_argument("value")
     review.add_argument("--note", required=True)
     review.add_argument(
         "--json-value", action="store_true", help="Parse value as JSON, e.g. true or false"
     )
-    review.add_argument("--profile", type=Path, default=DATA / "applicant_profile.json")
+    review.add_argument("--profile", type=Path, default=DATA / "profile.json")
     commands = [start]
     for command in ["inspect", "fill", "cv"]:
         child = sub.add_parser(command)
         commands.append(child)
         child.add_argument("--endpoint", default=ENDPOINT)
-        child.add_argument("--page-url", required=True, help="Exact URL of the application step")
+        child.add_argument("--page-url", required=True, help="Exact URL of the form step")
         child.add_argument("--mapping", type=Path, default=DATA / "mapping.json")
+        child.add_argument("--profile", type=Path, default=DATA / "profile.json")
         if command in {"fill", "cv"}:
-            child.add_argument("--profile", type=Path, default=DATA / "applicant_profile.json")
             child.add_argument(
                 "--apply", action="store_true", help="Write verified values; default is dry run"
             )
@@ -79,7 +75,8 @@ def parser():
             help="Exact hostname approved for the generic adapter; repeatable",
         )
     demo = sub.add_parser(
-        "demo", help="Run a fictional application without credentials or external services"
+        "demo",
+        help="Run a fictional event-registration form without credentials or external services",
     )
     demo.add_argument(
         "--headless", action="store_true", help="Run an automated synthetic demonstration and exit"
@@ -91,6 +88,12 @@ def parser():
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if (
+            getattr(args, "profile", None) == DATA / "profile.json"
+            and not args.profile.exists()
+            and (DATA / "applicant_profile.json").exists()
+        ):
+            args.profile = DATA / "applicant_profile.json"
         for attr in ["output", "profile", "mapping"]:
             if hasattr(args, attr):
                 setattr(args, attr, private_destination(getattr(args, attr)))
@@ -115,7 +118,7 @@ def main(argv=None):
             review_value(profile, args.path, value, args.note)
             write_json(args.profile, profile)
             print(
-                "Applicant confirmation recorded locally. Prior values are preserved in the audit trail."
+                "User confirmation recorded locally. Prior values are preserved in the audit trail."
             )
             return 0
         url = args.url if args.command == "browser" else args.page_url
@@ -135,7 +138,8 @@ def main(argv=None):
             if args.command == "inspect":
                 snapshot = inspect(page, adapter.accepts)
                 write_json(DATA / "inventory.json", snapshot)
-                mapping = adapter.suggest(snapshot)
+                profile = read_json(args.profile) if args.profile.exists() else None
+                mapping = adapter.suggest(snapshot, profile)
                 destination = args.mapping
                 if destination.exists():
                     destination = destination.with_name(destination.stem + ".suggested.json")
@@ -166,7 +170,7 @@ def main(argv=None):
                 results = engine.run(read_json(args.mapping))
             write_json(report_path, results)
             print(f"{dict(Counter(r['status'] for r in results))}\nReport: {report_path}")
-            print("Chrome remains open. Review your application and submit it yourself.")
+            print("Chrome remains open. Review the form; final submission remains manual.")
             return 2 if any(r["status"] in {"review", "conflict"} for r in results) else 0
     except Exception as exc:
         # Browser exception messages may contain values; details never go to stdout or telemetry.

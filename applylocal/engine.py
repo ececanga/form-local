@@ -7,7 +7,7 @@ from datetime import date
 from playwright.sync_api import Error as PlaywrightError, expect
 
 from .inventory import locate
-from .sources import resolve, validate_sources
+from .sources import lookup, resolve, validate_sources
 
 PROHIBITED = re.compile(
     r"\b(submit|send|apply|finish|complete|confirm|delete|remove|withdraw|publish)\b|send inn|lever|fullfør|slett|trekk",
@@ -154,7 +154,7 @@ class Engine:
         validate_sources(self.profile)
         if not self.adapter.accepts(self.page.url):
             raise ValueError("Page left the approved application site; reopen the reviewed step")
-        if re.search(r"/account/|/login|/auth/", self.page.url, re.I):
+        if re.search(r"/(?:login|signin|sign-in|auth)(?:/|\?|$)", self.page.url, re.I):
             raise ValueError("Authentication page: please log in manually")
         # Only visible challenges matter. Never interact with CAPTCHA or challenge frames.
         for frame in self.page.frames:
@@ -352,7 +352,7 @@ class Engine:
         if PROHIBITED.search(name) or not (ADD if kind == "add" else SAVE).search(name):
             raise ValueError("Only explicit Add/New and scoped Save entry actions are allowed")
         if kind == "save" and not spec.get("scope"):
-            raise ValueError("Entry Save must be scoped to an accessible CV editor/dialog")
+            raise ValueError("Entry Save must be scoped to an accessible record editor/dialog")
         target = locate(self.page, {**spec, "by": "role", "role": "button"})
         if kind == "add" and target.evaluate("e=>e.type==='submit' && !!e.form"):
             raise ValueError("Add action is a form submit; open it manually")
@@ -361,18 +361,16 @@ class Engine:
     def fill_repeater(self, config):
         """Explicit site-specific editors; refuse duplicates without a unique semantic identity."""
         collection = config["collection"]
-        if collection not in {
-            "education",
-            "employment",
-            "languages",
-            "certifications",
-            "references",
-        }:
-            raise ValueError("Unsupported repeatable collection")
-        for index, row in enumerate(self.profile[collection]):
+        records = lookup(self.profile, collection)
+        if not isinstance(records, list) or not all(isinstance(row, dict) for row in records):
+            raise ValueError("Repeatable collection must resolve to a list of records")
+        for index, row in enumerate(records):
             prefix = f"{collection}.{index}"
             try:
                 self.guard()
+                for key in config["fields"]:
+                    if key not in row:
+                        raise ValueError(f"Missing source-backed record field: {key}")
                 identity = config["identity"]
                 identity_text = identity["name"].format(
                     **{k: resolve(self.profile, f"{prefix}.{k}") for k in config["identity_fields"]}
@@ -405,7 +403,7 @@ class Engine:
                         self.record(
                             prefix,
                             "planned",
-                            "Would open a new CV entry; editor inspected only during apply",
+                            "Would open a new record; editor inspected only during apply",
                         )
                         continue
                     self.click_entry_action(config["add"], "add")
@@ -432,7 +430,7 @@ class Engine:
                         self.record(
                             prefix,
                             "review",
-                            "Entry filled; save this CV entry manually before continuing",
+                            "Entry filled; save this record manually before continuing",
                         )
                         break
                     save = {**config["save"], "scope": scope}
@@ -441,7 +439,7 @@ class Engine:
                     # Refresh only after the newly saved unique identity is visible.
                     marker["expected_text"] = summary.inner_text()
                     self.record(
-                        prefix, "entry_saved", "CV entry saved; application has not been submitted"
+                        prefix, "entry_saved", "Record saved; final form has not been submitted"
                     )
             except (ValueError, KeyError, PlaywrightError) as exc:
                 self.record(prefix, "review", str(exc))
@@ -451,7 +449,7 @@ class Engine:
         if mapping.get("platform", self.adapter.name) != self.adapter.name:
             raise ValueError("Mapping belongs to a different platform")
         if mapping.get("page_url") != self.page.url:
-            raise ValueError("Mapping belongs to another URL. Inspect this application step first.")
+            raise ValueError("Mapping belongs to another URL. Inspect this form step first.")
         self.guard()
         for binding in mapping.get("bindings", []):
             self.fill_one(binding)

@@ -1,0 +1,6 @@
+{
+  "company": {"legal_name": "Example Instruments", "registration_id": "EX-42"},
+  "contact": {"email": "contact@example.test", "country": "Exampleland", "city": "Example City"},
+  "services": {"tags": ["Calibration", "Maintenance"], "team_size": 12},
+  "preferences": {"contact_permission": true}
+}
