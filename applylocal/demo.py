@@ -140,7 +140,7 @@ def prepare_demo(url):
     return directory, profile, mapping
 
 
-def exercise(page, profile, mapping, directory):
+def exercise(page, profile, mapping, directory, pause=0):
     adapter = SemanticAdapter(["127.0.0.1"])
     before = page.locator("form").evaluate(
         "f=>Array.from(f.elements).map(e=>[e.name,e.value,e.checked])"
@@ -151,6 +151,8 @@ def exercise(page, profile, mapping, directory):
     )
     assert before == after, "Dry run modified the form"
     write_json(directory / "dry_run_report.json", preview)
+    if pause:
+        page.wait_for_timeout(pause)
     report = Engine(page, profile, adapter, apply=True).run(mapping)
     assert not any(r["status"] == "review" for r in report), report
     assert sum(r["status"] == "conflict" for r in report) == 1
@@ -164,10 +166,14 @@ def exercise(page, profile, mapping, directory):
     write_json(directory / "rerun_report.json", second)
     page.evaluate("window.showReport", report)
     page.screenshot(path=str(directory / "demo.png"), full_page=True)
+    if pause:
+        page.wait_for_timeout(pause * 2)
     return Counter(item["status"] for item in report)
 
 
-def run_demo(headless=False, port=8765):
+def run_demo(headless=False, port=8765, record=False):
+    if record and not headless:
+        raise ValueError("Recording is supported with --headless and uses fictional data only")
     server = ThreadingHTTPServer(("127.0.0.1", port), DemoHandler)
     url = f"http://127.0.0.1:{server.server_port}/"
     directory, profile, mapping = prepare_demo(url)
@@ -196,7 +202,16 @@ def run_demo(headless=False, port=8765):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             context = browser.new_context(
-                viewport={"width": 1240, "height": 1000}, device_scale_factor=1
+                viewport={"width": 1240, "height": 1000},
+                device_scale_factor=1,
+                **(
+                    {
+                        "record_video_dir": str(private_dir(directory / "recordings")),
+                        "record_video_size": {"width": 1240, "height": 1000},
+                    }
+                    if record
+                    else {}
+                ),
             )
             # The demo cannot silently start calling external services.
             context.route(
@@ -207,7 +222,13 @@ def run_demo(headless=False, port=8765):
             )
             page = context.new_page()
             page.goto(url)
-            counts = exercise(page, profile, mapping, directory)
+            counts = exercise(page, profile, mapping, directory, pause=1800 if record else 0)
+            video = page.video
+            context.close()
+            if video:
+                video.save_as(str(directory / "formlocal-demo.webm"))
+                (directory / "formlocal-demo.webm").chmod(0o600)
+                print(f"Fictional recording: {directory / 'formlocal-demo.webm'}")
             browser.close()
         print(
             f"Passed: dry run unchanged, two entries saved once, conflict preserved, no submission.\n{dict(counts)}"

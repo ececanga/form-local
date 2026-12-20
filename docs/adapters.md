@@ -37,7 +37,7 @@ For automatic selection, update `adapter_for` with an exact URL guard.
    why a displayed month and the application's bound month can differ.
 9. Stop on source changes, unexpected navigation, ambiguity or a changed summary.
 
-The supplied `examples/mapping.json` shows generic education repeaters. It contains
+The supplied `examples/mapping.json` shows generic workshop repeaters. It contains
 only fictional information. Real mappings are tied to an exact application URL and
 must be kept in the local data directory.
 

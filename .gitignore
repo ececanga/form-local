@@ -9,6 +9,8 @@ source-data*.json
 inventory*.json
 mapping*.json
 *report.json
+*report.html
+workspace.json
 cv_progress.json
 last_error.json
 *.pdf

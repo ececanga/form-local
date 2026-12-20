@@ -20,8 +20,36 @@ def parser():
     root = argparse.ArgumentParser(
         description="FormLocal: local, source-backed browser form automation. Final submission stays manual."
     )
-    root.add_argument("--version", action="version", version="form-local 0.2.0")
+    root.add_argument("--version", action="version", version="form-local 0.3.0")
     sub = root.add_subparsers(dest="command", required=True)
+    diagnostic = sub.add_parser(
+        "doctor", help="Check Python, dependencies, Chrome and optional local connection"
+    )
+    diagnostic.add_argument(
+        "--endpoint", help="Optionally check a running loopback Chrome endpoint"
+    )
+    diagnostic.add_argument("--json", action="store_true", help="Print machine-readable checks")
+    validation = sub.add_parser(
+        "validate", help="Validate profile evidence and an optional mapping without browser writes"
+    )
+    validation.add_argument("--profile", type=Path, default=DATA / "profile.json")
+    validation.add_argument("--mapping", type=Path)
+    validation.add_argument(
+        "--json", action="store_true", help="Print field-specific validation results"
+    )
+    report = sub.add_parser("report", help="Render a private standalone HTML report")
+    report.add_argument("--input", type=Path, default=DATA / "fill_report.json")
+    report.add_argument("--output", type=Path, default=DATA / "review_report.html")
+    ui = sub.add_parser("ui", help="Open the loopback-only guided review workspace in Chrome")
+    ui.add_argument(
+        "--workspace",
+        default="default",
+        help="Separate named profiles, mappings, documents and reports",
+    )
+    ui.add_argument("--port", type=int, default=8787)
+    ui.add_argument(
+        "--no-open", action="store_true", help="Print the private URL without opening Chrome"
+    )
     start = sub.add_parser("browser", help="Launch dedicated Chrome for manual login")
     start.add_argument("--url", required=True, help="Exact URL of the form to open")
     start.add_argument("--port", type=int, default=9223)
@@ -82,6 +110,9 @@ def parser():
         "--headless", action="store_true", help="Run an automated synthetic demonstration and exit"
     )
     demo.add_argument("--port", type=int, default=8765, help="Loopback demo server port")
+    demo.add_argument(
+        "--record", action="store_true", help="Record the fictional headless demo as WebM"
+    )
     return root
 
 
@@ -94,13 +125,52 @@ def main(argv=None):
             and (DATA / "applicant_profile.json").exists()
         ):
             args.profile = DATA / "applicant_profile.json"
-        for attr in ["output", "profile", "mapping"]:
-            if hasattr(args, attr):
+        for attr in ["output", "profile", "mapping", "input"]:
+            if getattr(args, attr, None) is not None:
                 setattr(args, attr, private_destination(getattr(args, attr)))
+        if args.command == "doctor":
+            from .diagnostics import doctor
+
+            checks = doctor(args.endpoint)
+            print(
+                json.dumps(checks, indent=2)
+                if args.json
+                else "\n".join(
+                    f"{'OK' if c['ok'] else 'FIX'} {c['check']}: {c['detail']}" for c in checks
+                )
+            )
+            return 0 if all(c["ok"] for c in checks) else 2
+        if args.command == "validate":
+            from .validation import validate
+
+            issues = validate(
+                read_json(args.profile), read_json(args.mapping) if args.mapping else None
+            )
+            print(
+                json.dumps(issues, indent=2)
+                if args.json
+                else "\n".join(
+                    f"{i['severity'].upper()} {i['path']}: {i['message']}" for i in issues
+                )
+                or "Profile and mapping checks passed."
+            )
+            return 2 if any(i["severity"] == "error" for i in issues) else 0
+        if args.command == "report":
+            from .reports import write_report
+
+            report = read_json(args.input)
+            if not isinstance(report, list) or not all(isinstance(r, dict) for r in report):
+                raise ValueError("Report JSON must be a list of field result objects")
+            print(f"Private HTML report: {write_report(args.output, report)}")
+            return 0
+        if args.command == "ui":
+            from .ui import run_ui
+
+            return run_ui(args.workspace, args.port, not args.no_open)
         if args.command == "demo":
             from .demo import run_demo
 
-            return run_demo(headless=args.headless, port=args.port)
+            return run_demo(headless=args.headless, port=args.port, record=args.record)
         if args.command in {"init", "extract"}:
             if args.output.exists() and not getattr(args, "replace", False):
                 raise ValueError(
@@ -156,7 +226,7 @@ def main(argv=None):
                 profile,
                 adapter,
                 apply=args.apply,
-                audit=lambda report: write_json(report_path, report),
+                audit=lambda report: save_reports(report_path, report),
             )
             if args.command == "cv":
                 if adapter.name != "jobbnorge":
@@ -168,8 +238,9 @@ def main(argv=None):
                 results = JobbnorgeCV(engine).run(args.sections)
             else:
                 results = engine.run(read_json(args.mapping))
-            write_json(report_path, results)
+            save_reports(report_path, results)
             print(f"{dict(Counter(r['status'] for r in results))}\nReport: {report_path}")
+            print(f"Readable report: {report_path.with_suffix('.html')}")
             print("Chrome remains open. Review the form; final submission remains manual.")
             return 2 if any(r["status"] in {"review", "conflict"} for r in results) else 0
     except Exception as exc:
@@ -180,6 +251,13 @@ def main(argv=None):
             file=sys.stderr,
         )
         return 1
+
+
+def save_reports(path, report):
+    from .reports import write_report
+
+    write_json(path, report)
+    write_report(path.with_suffix(".html"), report)
 
 
 if __name__ == "__main__":

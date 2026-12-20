@@ -137,7 +137,7 @@ def merge_structured(profile, values, sid):
                 old = target.get(key)
                 if old and not is_cell(old):
                     raise ValueError("Conflicting structured data shapes; use separate profiles")
-                if old and old["value"] != value:
+                if old and not typed_equal(old["value"], value):
                     old["status"] = "needs_review"
                     old.setdefault("alternatives", []).append(candidate)
                     profile["issues"].append(f"Conflicting structured field: {key}")
@@ -145,6 +145,17 @@ def merge_structured(profile, values, sid):
                     target[key] = candidate
 
     merge(profile.setdefault("data", {}), values)
+
+
+def typed_equal(left, right):
+    """JSON booleans, numbers and array members retain their actual types."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, list):
+        return len(left) == len(right) and all(typed_equal(a, b) for a, b in zip(left, right))
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(typed_equal(left[k], right[k]) for k in left)
+    return left == right
 
 
 def build_profile(paths):

@@ -8,7 +8,13 @@ from pathlib import Path
 def check(paths):
     issues = []
     forbidden_suffixes = {".pdf", ".doc", ".docx", ".tex", ".csv", ".log", ".har", ".mp4", ".webm"}
-    runtime_names = {"inventory.json", "cv_progress.json", "last_error.json", "hosts.yml"}
+    runtime_names = {
+        "inventory.json",
+        "cv_progress.json",
+        "last_error.json",
+        "hosts.yml",
+        "workspace.json",
+    }
     email = re.compile(r"[A-Za-z0-9_.+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
     for path in paths:
         if path.is_symlink():
@@ -20,6 +26,7 @@ def check(paths):
             or path.suffix.lower() in forbidden_suffixes
             or path.name in runtime_names
             or path.name.endswith("_report.json")
+            or path.name.endswith("_report.html")
             or path.name in {"profile.json", "applicant_profile.json", "mapping.json"}
             and "examples" not in path.parts
         ):

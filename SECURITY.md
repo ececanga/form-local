@@ -13,3 +13,9 @@ The project uses source evidence and conservative browser actions, but cannot
 control a site's own input handlers or autosave behavior. Real forms require
 manual review. Debugging ports must stay on loopback and the dedicated Chrome
 profile should be closed after use. There is no automatic update or telemetry service.
+
+The review UI binds only to `127.0.0.1` and requires a random session token for
+private API access. Keep its printed URL private. It rejects unexpected Host/Origin
+headers, does not expose the data directory as static files, and requires an explicit
+confirmation after a fresh preview before applying changes. Reports can include
+existing and source values; keep both JSON and HTML reports out of public uploads.

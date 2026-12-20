@@ -146,12 +146,15 @@ def empty(meta):
 class Engine:
     def __init__(self, page, profile, adapter, apply=False, audit=None):
         self.page, self.profile, self.adapter, self.apply = page, profile, adapter, apply
+        self.page_url = page.url
         self.report = []
         self.audit = audit or (lambda _: None)
         validate_sources(profile)
 
     def guard(self):
         validate_sources(self.profile)
+        if self.page.url != self.page_url:
+            raise ValueError("Page URL changed; stop and inspect the new form before continuing")
         if not self.adapter.accepts(self.page.url):
             raise ValueError("Page left the approved application site; reopen the reviewed step")
         if re.search(r"/(?:login|signin|sign-in|auth)(?:/|\?|$)", self.page.url, re.I):
@@ -176,6 +179,7 @@ class Engine:
             value = resolve(self.profile, path)
             field = locate(self.page, binding["locator"], self.adapter.accepts)
             field.scroll_into_view_if_needed(timeout=3000)
+            self.guard()
             meta = field.evaluate(META)
             if meta["disabled"] or meta["readonly"]:
                 return self.record(path, "review", "Field is disabled or read-only")
@@ -215,7 +219,13 @@ class Engine:
             if meta["role"] == "menu":
                 current = field.get_attribute("button-text") or menu_value(field)
             if same(current, expected, path):
-                return self.record(path, "unchanged", "Existing value matches source")
+                return self.record(
+                    path,
+                    "unchanged",
+                    "Existing value matches source",
+                    current=current,
+                    source_value=value,
+                )
             is_check = meta["type"] in {"checkbox", "radio"} or meta["role"] in {
                 "checkbox",
                 "radio",
@@ -279,8 +289,15 @@ class Engine:
                         "Value violates site type, date range, pattern or numeric constraints"
                     )
             if not self.apply:
-                return self.record(path, "planned", "Source verified; empty field can be populated")
+                return self.record(
+                    path,
+                    "planned",
+                    "Source verified; field can be populated",
+                    current=current,
+                    source_value=value,
+                )
             # Recheck existing value after preflight so concurrent user edits are preserved.
+            self.guard()
             latest = field.evaluate(META)
             if latest != meta:
                 raise ValueError("Field changed during preflight; inspect again")
@@ -325,6 +342,7 @@ class Engine:
                 field.fill(value, timeout=5000)
             # Blur triggers normal framework change handlers; never press Enter.
             field.evaluate("e => e.blur()")
+            self.guard()
             after = field.evaluate(META)
             if meta["tag"] == "select":
                 observed = [o["value"] for o in after["options"] if o["selected"]]
@@ -342,7 +360,13 @@ class Engine:
                 raise ValueError(
                     "Site transformed/rejected the value; review field before continuing"
                 )
-            return self.record(path, "filled", "Filled and read back against source")
+            return self.record(
+                path,
+                "filled",
+                "Filled and read back against source",
+                current=current,
+                source_value=value,
+            )
         except (ValueError, KeyError, IndexError, AssertionError, PlaywrightError) as exc:
             return self.record(path, "review", str(exc))
 
@@ -356,7 +380,9 @@ class Engine:
         target = locate(self.page, {**spec, "by": "role", "role": "button"})
         if kind == "add" and target.evaluate("e=>e.type==='submit' && !!e.form"):
             raise ValueError("Add action is a form submit; open it manually")
+        self.guard()
         target.click(timeout=5000)
+        self.guard()
 
     def fill_repeater(self, config):
         """Explicit site-specific editors; refuse duplicates without a unique semantic identity."""

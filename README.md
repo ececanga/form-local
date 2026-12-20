@@ -15,7 +15,10 @@ Jobbnorge adapter. This project was originally called ApplyLocal.
 > Alpha software. A form needs an approved host and reviewed mapping; FormLocal does
 > not automatically understand every website. There is no LLM service, cloud OCR or telemetry.
 
-![Fictional event registration demo](docs/assets/demo.png)
+![Local review workspace with fictional source data](docs/assets/review.png)
+
+[Watch the guided review walkthrough](https://github.com/ececanga/form-local/releases/download/v0.3.0/formlocal-walkthrough.webm)
+· [Release notes](CHANGELOG.md) · [Validation coverage](docs/validation.md)
 
 ## What it demonstrates
 
@@ -43,7 +46,30 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
 python -m playwright install chromium
+formlocal doctor
+formlocal ui --workspace my-form
+```
+
+The local review workspace opens in **Chrome**. Save the form URL, exact approved
+hostname and local browser endpoint. Open dedicated Chrome, log in manually, import
+documents, confirm the needed values, and inspect the form. Check each target field,
+preview changes, then explicitly confirm applying them. Final submission stays manual.
+
+Each named workspace keeps its own documents, profile, mappings and reports under
+`.local-data/workspaces/<name>/`. Reopening it restores the reviewed data; applying
+always requires a fresh preview. Keep the private UI URL local. The server binds
+only to `127.0.0.1`, requires a session token for data access and rejects cross-origin
+requests. `--no-open` prints the URL without opening a window.
+See [the guided workflow](docs/review-ui.md) for field selection and mapping details.
+
+On Windows, activate the environment with `.venv\Scripts\Activate.ps1`; on
+macOS/Linux, use `source .venv/bin/activate` as shown above.
+
+For an automatic fictional demonstration:
+
+```sh
 formlocal demo --headless
+formlocal demo --headless --record
 ```
 
 The demo serves a fictional event-registration form on loopback. It previews and
@@ -56,6 +82,10 @@ window and prints preview/fill commands to use in a second terminal. Ctrl+C stop
 the local server; Chrome stays open. No credentials or external service are needed.
 The [supplier-intake fixture](tests/fixtures/vendor_intake.html) additionally exercises
 numeric fields, multiple selections and dependent dropdowns in browser tests.
+
+The [walkthrough recorder](scripts/record_walkthrough.py) reproduces the UI video
+with fictional data and loopback-only traffic. Runtime videos remain Git-ignored;
+the reviewed fictional recording is distributed as a release asset.
 
 ## Fill a form from your own data
 
@@ -146,8 +176,27 @@ completion and errors. Upload attachments and perform final submission manually.
 Saving a configured record may persist it on the site. Sites may also autosave on
 normal input events, so `--apply` is always an explicit decision.
 
+Every preview and applied run also writes a standalone private HTML report beside
+its JSON report. Open it locally to see field-by-field outcomes and conflict values.
+Convert an existing report with `formlocal report --input .local-data/fill_report.json`.
+
 Exit codes: `0` completed; `1` stopped with details in a private error report;
 `2` at least one field needs review or conflict resolution.
+
+## Setup and configuration checks
+
+```sh
+formlocal doctor
+formlocal doctor --endpoint http://127.0.0.1:9223
+formlocal validate --profile .local-data/profile.json --mapping .local-data/mapping.json
+```
+
+`doctor` checks Python, installed dependencies, Chrome and demo Chromium; the optional
+endpoint check is read-only. `validate` checks profile structure, source hashes and
+quotations, mapped fields, semantic locators and repeater configuration without
+connecting to a form. Errors identify the affected path. Unreviewed unmapped values
+are warnings; a binding to an unresolved value is an error. Both commands support
+`--json`; an unsuccessful check exits with code `2`.
 
 ## Mappings and repeated records
 
@@ -191,6 +240,7 @@ See [the working demo mapping](examples/mapping.json) and [adapter development](
 | --- | --- |
 | Generic accessible forms | Domain-independent data and reviewed semantic mappings; tested with fictional event registration and supplier intake. Each real site still needs inspection. |
 | Jobbnorge | Dedicated CV editor used in a real application; education, employment, languages, certifications, references and commissions. See [the Jobbnorge guide](docs/jobbnorge.md). |
+| Wikipedia public search | Live-verified in Chrome on 2026-12-20: search text, language selector, unchanged preview, applied readback, unchanged rerun and zero submit events. A small public-form check, not proof of complex editor support. |
 | Varbi, ReachMee, Workday | Dedicated workflows are not implemented or live-tested. |
 
 ## Architecture
@@ -238,7 +288,8 @@ python -m build
 ```
 
 CI runs browser regression tests, public-artifact checks, lint, the fictional demo
-and packaging on Python 3.11 and 3.13. See [CONTRIBUTING.md](CONTRIBUTING.md) before
+and packaging on Linux (Python 3.11 and 3.13), macOS and Windows (Python 3.13).
+See [CONTRIBUTING.md](CONTRIBUTING.md) before
 sharing a fixture or report. Never attach real data or browser profiles.
 
 ## Migrating from ApplyLocal
@@ -257,7 +308,8 @@ git remote set-url origin https://github.com/ececanga/form-local.git
 
 ## Next steps
 
-More platform-specific workflows, optional fully local OCR, additional locales and
-richer reconciliation for existing saved records. These are plans, not current claims.
+More complex live non-recruitment workflows, additional platform-specific editors,
+optional fully local OCR, additional locales and richer
+reconciliation for existing saved records. These are plans, not current claims.
 
 Independent software portfolio project; not affiliated with recruitment platforms.
