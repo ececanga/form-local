@@ -65,7 +65,19 @@ def chrome_executable():
     raise ValueError("Chrome not found. Set FORMLOCAL_CHROME to its executable path.")
 
 
-def launch(url, port=9223, data_dir=DATA):
+def open_reviewed_page(endpoint, url):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        connected = playwright.chromium.connect_over_cdp(endpoint, no_defaults=True)
+        pages = [p for context in connected.contexts for p in context.pages if p.url == url]
+        target = pages[0] if pages else connected.contexts[0].new_page()
+        if not pages:
+            target.goto(url)
+        target.bring_to_front()
+
+
+def launch(url, port=9223, data_dir=DATA, open_page=False):
     if not safe_url(url) or not 1024 <= port <= 65535:
         raise ValueError(
             "Use an HTTPS application URL and a port between 1024 and 65535; HTTP is allowed only on loopback"
@@ -90,6 +102,8 @@ def launch(url, port=9223, data_dir=DATA):
             "browser_id"
         ) != existing.get("webSocketDebuggerUrl"):
             raise ValueError("Existing Chrome session does not match this tool's browser journal")
+        if open_page:
+            open_reviewed_page(endpoint, url)
         return endpoint
     profile = private_dir(data_dir / "browser")
     log_path = data_dir / "chrome.log"

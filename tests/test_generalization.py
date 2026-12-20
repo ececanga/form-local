@@ -204,3 +204,47 @@ def test_owned_browser_is_reused_without_sending_process_signals(tmp_path, monke
         browsers.launch("https://careers.example.org/apply", data_dir=tmp_path)
         == "http://127.0.0.1:9223"
     )
+    opened = []
+    monkeypatch.setattr(
+        browsers, "open_reviewed_page", lambda endpoint, url: opened.append((endpoint, url))
+    )
+    browsers.launch("https://careers.example.org/apply", data_dir=tmp_path, open_page=True)
+    assert opened == [("http://127.0.0.1:9223", "https://careers.example.org/apply")]
+
+
+def test_first_chrome_launch_does_not_duplicate_a_manual_login_redirect(tmp_path, monkeypatch):
+    import io
+    from types import SimpleNamespace
+    import applylocal.browser as browsers
+    import applylocal.cli as cli
+
+    requests, launched = [], []
+
+    def version(*args, **kwargs):
+        requests.append(args)
+        if len(requests) == 1:
+            raise OSError("Chrome has not started yet")
+        return io.BytesIO(b'{"webSocketDebuggerUrl":"ws://127.0.0.1:9223/devtools/browser/new"}')
+
+    def duplicate(*args):
+        raise AssertionError("A new Chrome may be at login: it must not open a second tab")
+
+    monkeypatch.setattr(browsers, "urlopen", version)
+    monkeypatch.setattr(browsers, "chrome_executable", lambda: "/fictional/chrome")
+    monkeypatch.setattr(browsers, "open_reviewed_page", duplicate)
+    monkeypatch.setattr(
+        browsers.subprocess,
+        "Popen",
+        lambda args, **kwargs: launched.append(args) or SimpleNamespace(pid=123, poll=lambda: None),
+    )
+    monkeypatch.setattr(
+        cli,
+        "launch",
+        lambda url, port, **kwargs: browsers.launch(url, port, data_dir=tmp_path, **kwargs),
+    )
+    url = "https://careers.example.org/apply"
+    assert (
+        cli.main(["browser", "--url", url, "--allow-host", "careers.example.org", "--open-page"])
+        == 0
+    )
+    assert launched[0].count(url) == 1

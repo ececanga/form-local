@@ -199,17 +199,9 @@ def main(argv=None):
         url = args.url if args.command == "browser" else args.page_url
         adapter = adapter_for(url, args.platform, args.allow_host)
         if args.command == "browser":
-            endpoint = launch(url, args.port)
-            if args.open_page:
-                with sync_playwright() as playwright:
-                    connected = playwright.chromium.connect_over_cdp(endpoint, no_defaults=True)
-                    pages = [
-                        p for context in connected.contexts for p in context.pages if p.url == url
-                    ]
-                    target = pages[0] if pages else connected.contexts[0].new_page()
-                    if not pages:
-                        target.goto(url)
-                    target.bring_to_front()
+            # A fresh Chrome already opens this URL. It may redirect to login;
+            # do not interpret that redirect as a reason to create another tab.
+            endpoint = launch(url, args.port, open_page=args.open_page)
             print(f"Chrome ready: {endpoint}. Log in manually. Chrome stays open.")
             return 0
         with sync_playwright() as playwright:
