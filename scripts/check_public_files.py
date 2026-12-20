@@ -26,6 +26,7 @@ def check(paths):
         "hosts.yml",
         "workspace.json",
         "desktop-session.json",
+        "desktop-error.json",
         "picked-field.json",
         "pilot.json",
     }

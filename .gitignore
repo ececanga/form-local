@@ -26,6 +26,7 @@ last_error.json
 *.flbackup
 desktop.lock
 desktop-session.json
+desktop-error.json
 picked-field.json
 pilot.json
 !examples/*.json

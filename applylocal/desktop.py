@@ -65,8 +65,13 @@ def main(argv=None):
             return run_ui(port=0, desktop=True, open_browser="--no-open" not in args)
         finally:
             instance.close()
-    except Exception:
+    except Exception as exc:
         # No private URLs or exception payloads in system dialogs.
+        from .storage import DATA, write_json
+
+        write_json(DATA / "desktop-error.json", {"type": type(exc).__name__, "message": str(exc)})
+        if "--no-open" in args:
+            return 1
         message = "FormLocal could not start. Check that Google Chrome is installed and that your local application-data folder is writable."
         if os.name == "nt":
             import ctypes

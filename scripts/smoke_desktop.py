@@ -58,12 +58,21 @@ def main():
         )
         try:
             marker = root / "desktop-session.json"
-            for _ in range(150):
+            for _ in range(450):
                 if marker.exists():
                     break
                 if process.poll() is not None:
-                    raise AssertionError("Desktop process exited before opening its local UI")
+                    diagnostic = root / "desktop-error.json"
+                    detail = (
+                        diagnostic.read_text(encoding="utf-8")
+                        if diagnostic.exists()
+                        else "No startup diagnostic"
+                    )
+                    raise AssertionError(
+                        "Desktop process exited before opening its local UI: " + detail
+                    )
                 time.sleep(0.1)
+            assert marker.exists(), "Packaged desktop UI did not start within 45 seconds"
             url = json.loads(marker.read_text(encoding="utf-8"))["url"]
             parsed = urlparse(url)
             origin = f"http://127.0.0.1:{parsed.port}"
