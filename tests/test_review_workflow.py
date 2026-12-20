@@ -269,6 +269,7 @@ def test_guided_ui_preview_and_apply_preserve_conflicts_without_submission(
             ui = context.new_page()
             ui.goto(f"http://127.0.0.1:{ui_server.server_port}/#token={ui_server.token}")
             ui.get_by_label("Exact form URL").fill(form.url)
+            ui.get_by_text("Advanced connection settings", exact=True).click()
             ui.get_by_label("Approved hostnames, comma separated").fill("127.0.0.1")
             ui.get_by_label("Local Chrome endpoint").fill(f"http://127.0.0.1:{port}")
             ui.get_by_role("button", name="Save connection", exact=True).click()
@@ -289,6 +290,31 @@ def test_guided_ui_preview_and_apply_preserve_conflicts_without_submission(
                 expect(card.locator(".badge")).to_have_text("Verified")
             ui.get_by_role("button", name="Inspect current form", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Inspection complete", timeout=15000)
+            first = ui.get_by_role("article").filter(
+                has=ui.locator("code", has_text="data.contact.first_name")
+            )
+            old_mapping = read_json(ui_server.workspace.mapping_path)
+            first.get_by_role("button", name="Choose on page", exact=True).click()
+            expect(form.get_by_text("FormLocal: click a form field", exact=False)).to_be_visible(
+                timeout=15000
+            )
+            form.get_by_label("Phone", exact=True).click()
+            expect(ui.get_by_role("button", name="Save this target", exact=True)).to_be_visible(
+                timeout=15000
+            )
+            assert read_json(ui_server.workspace.mapping_path) == old_mapping
+            assert form.get_by_label("Phone", exact=True).input_value() == ""
+            ui.get_by_role("button", name="Discard selection", exact=True).click()
+            first.get_by_role("button", name="Choose on page", exact=True).click()
+            expect(form.get_by_text("FormLocal: click a form field", exact=False)).to_be_visible(
+                timeout=15000
+            )
+            form.get_by_label("First name", exact=True).click()
+            expect(ui.get_by_role("button", name="Save this target", exact=True)).to_be_visible(
+                timeout=15000
+            )
+            ui.get_by_role("button", name="Save this target", exact=True).click()
+            expect(ui.get_by_role("status")).to_contain_text("Mapping saved")
             ui.get_by_role("button", name="Preview changes", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Preview complete:", timeout=15000)
             assert form.get_by_label("First name", exact=True).input_value() == ""

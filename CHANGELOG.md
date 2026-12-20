@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0b1 — 2026-12-20
+
+- Desktop launcher with bundled Python/Playwright driver, OS application-data storage,
+  one running desktop instance and a visible Quit action.
+- Managed Chrome ports and URL-derived hostname approval; advanced connection settings
+  remain available. Chrome stays open for manual review.
+- Visual field selection creates unique semantic label/group mappings, blocks normal
+  field activation during selection and requires an explicit Save target action.
+- First-run fictional example and separate reusable workspaces.
+- Encrypted portable backups, recovery into an empty workspace, profile/document deletion
+  and redacted diagnostics. Working files remain plaintext; no integrated vault yet.
+- Optional local pilot measurements distinguish first setup from reuse. A five-person,
+  three-form protocol is prepared; no external research results are claimed.
+- Native macOS arm64/x64 and Windows x64 installer workflow with packaged-worker/UI
+  smoke checks. Current installers are unsigned test builds; signed launch needs credentials.
+- Private file-based worker requests keep reviewed values out of process arguments and
+  work when a frozen executable has no Python interpreter or terminal available.
+
 ## 0.3.0 — 2026-12-20
 
 ### Added

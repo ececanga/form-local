@@ -1,0 +1,55 @@
+name: Desktop beta
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    name: ${{ matrix.label }} unsigned test installer
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15, label: macOS-arm64, executable: dist/FormLocal.app/Contents/MacOS/FormLocal}
+          - {os: macos-15-intel, label: macOS-x64, executable: dist/FormLocal.app/Contents/MacOS/FormLocal}
+          - {os: windows-latest, label: Windows-x64, executable: dist/FormLocal/FormLocal.exe}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements-desktop.lock
+      - run: python -m pip install -r requirements-desktop.lock
+      - run: python -m pip install --no-deps -e .
+      - run: python scripts/check_public_files.py
+      - run: python scripts/build_desktop.py --installer
+      - run: python scripts/smoke_desktop.py "${{ matrix.executable }}"
+      - name: Exercise installed Windows copy and uninstaller
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/*unsigned-testing.exe | Select-Object -First 1
+          $target = Join-Path $env:RUNNER_TEMP 'FormLocal-installed'
+          $install = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$target" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'Installer failed' }
+          python scripts/smoke_desktop.py "$target/FormLocal.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed application smoke test failed' }
+          $uninstall = Start-Process "$target/unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw 'Uninstaller failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FormLocal-${{ matrix.label }}-unsigned-testing
+          path: |
+            dist/*unsigned-testing.dmg
+            dist/*unsigned-testing.exe
+          if-no-files-found: error
+          retention-days: 14

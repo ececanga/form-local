@@ -20,7 +20,7 @@ def parser():
     root = argparse.ArgumentParser(
         description="FormLocal: local, source-backed browser form automation. Final submission stays manual."
     )
-    root.add_argument("--version", action="version", version="form-local 0.3.0")
+    root.add_argument("--version", action="version", version="form-local 0.4.0b1")
     sub = root.add_subparsers(dest="command", required=True)
     diagnostic = sub.add_parser(
         "doctor", help="Check Python, dependencies, Chrome and optional local connection"
@@ -53,6 +53,11 @@ def parser():
     start = sub.add_parser("browser", help="Launch dedicated Chrome for manual login")
     start.add_argument("--url", required=True, help="Exact URL of the form to open")
     start.add_argument("--port", type=int, default=9223)
+    start.add_argument(
+        "--open-page",
+        action="store_true",
+        help="Open the reviewed URL in an owned session if absent",
+    )
     init = sub.add_parser("init", help="Create an empty local data profile")
     init.add_argument("--output", type=Path, default=DATA / "profile.json")
     ext = sub.add_parser(
@@ -70,7 +75,7 @@ def parser():
     )
     review.add_argument("--profile", type=Path, default=DATA / "profile.json")
     commands = [start]
-    for command in ["inspect", "fill", "cv"]:
+    for command in ["inspect", "fill", "cv", "pick"]:
         child = sub.add_parser(command)
         commands.append(child)
         child.add_argument("--endpoint", default=ENDPOINT)
@@ -194,7 +199,18 @@ def main(argv=None):
         url = args.url if args.command == "browser" else args.page_url
         adapter = adapter_for(url, args.platform, args.allow_host)
         if args.command == "browser":
-            print(f"Chrome ready: {launch(url, args.port)}. Log in manually. Chrome stays open.")
+            endpoint = launch(url, args.port)
+            if args.open_page:
+                with sync_playwright() as playwright:
+                    connected = playwright.chromium.connect_over_cdp(endpoint, no_defaults=True)
+                    pages = [
+                        p for context in connected.contexts for p in context.pages if p.url == url
+                    ]
+                    target = pages[0] if pages else connected.contexts[0].new_page()
+                    if not pages:
+                        target.goto(url)
+                    target.bring_to_front()
+            print(f"Chrome ready: {endpoint}. Log in manually. Chrome stays open.")
             return 0
         with sync_playwright() as playwright:
             browser = playwright.chromium.connect_over_cdp(
@@ -205,6 +221,12 @@ def main(argv=None):
             if page.url != args.page_url:
                 raise ValueError("The selected tab URL differs from the exact reviewed --page-url")
             page.set_default_timeout(5000)
+            if args.command == "pick":
+                from .picker import pick_field
+
+                write_json(DATA / "picked-field.json", pick_field(page, adapter))
+                print("Field selected. Review its semantic target before saving the mapping.")
+                return 0
             if args.command == "inspect":
                 snapshot = inspect(page, adapter.accepts)
                 write_json(DATA / "inventory.json", snapshot)

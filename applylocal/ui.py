@@ -7,17 +7,19 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import subprocess
-import sys
 import threading
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import urlparse
 
 from .adapters import adapter_for
 from .browser import chrome_executable, local_endpoint
 from .diagnostics import doctor
+from .runtime import run_worker
 from .storage import DATA, private_dir, read_json, write_json
 from .validation import profile_fields, validate
 
@@ -35,6 +37,7 @@ class Workspace:
         )
         self.lock = threading.Lock()
         self.preview = None
+        self.demo_server = None
 
     def child_environment(self):
         return {
@@ -96,6 +99,7 @@ class Workspace:
                 report = {"name": name, "items": read_json(self.directory / name)}
                 break
         return {
+            "workspace": self.directory.name,
             "config": self.config,
             "fields": fields,
             "mapping": mapping,
@@ -109,25 +113,16 @@ class Workspace:
 
     def command(self, name, *extra):
         adapter_for(self.config["page_url"], allowed_hosts=self.config["hosts"])
-        args = [sys.executable, "-m", "applylocal", name]
+        args = [name]
         if name == "browser":
             endpoint = local_endpoint(self.config["endpoint"])
-            from urllib.parse import urlparse
-
             args += ["--url", self.config["page_url"], "--port", str(urlparse(endpoint).port or 80)]
         else:
             args += ["--page-url", self.config["page_url"], "--endpoint", self.config["endpoint"]]
         for host in self.config["hosts"]:
             args += ["--allow-host", host]
         args.extend(extra)
-        result = subprocess.run(
-            args,
-            env=self.child_environment(),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=180,
-        )
+        result = run_worker(args, self.child_environment())
         if result.returncode not in {0, 2}:
             raise ValueError(
                 result.stderr.strip()
@@ -159,18 +154,85 @@ class Workspace:
             self.lock.release()
 
     def _action(self, name, payload):
+        if name == "export":
+            from .backup import export_backup
+
+            return {
+                "download": "formlocal-backup.flbackup",
+                "content": base64.b64encode(
+                    export_backup(self.directory, payload.get("password"))
+                ).decode("ascii"),
+            }
+        if name == "restore":
+            from .backup import restore_backup
+
+            count = restore_backup(
+                self.directory,
+                base64.b64decode(payload["content"], validate=True),
+                payload.get("password"),
+            )
+            self.config = read_json(self.config_path) if self.config_path.exists() else self.config
+            self.preview = None
+            return f"Restored {count} files. Log in manually in a new dedicated Chrome session and inspect again."
+        if name == "delete":
+            if payload.get("confirmation") != "DELETE":
+                raise ValueError(
+                    "Type DELETE to remove this workspace's profile, evidence, mappings and reports"
+                )
+            for path in self.directory.iterdir():
+                if (
+                    path.name == "browser"
+                    or path.name == "chrome.log"
+                    or path.name.startswith("browser-session-")
+                ):
+                    continue
+                if path.is_symlink() or path.is_file():
+                    path.unlink()
+                elif path.is_dir():
+                    shutil.rmtree(path)
+            self.config = {
+                "page_url": "",
+                "hosts": [],
+                "endpoint": "http://127.0.0.1:9223",
+                "skipped": [],
+            }
+            self.preview = None
+            return "Profile, source documents, mappings and reports deleted. Chrome authentication remains in its separate browser profile; close Chrome and remove that profile separately if needed. File removal is not secure erasure."
+        if name == "pilot":
+            from .pilot import record
+
+            return record(self.directory, payload)
+        if name == "diagnostics":
+            from .pilot import diagnostics
+
+            body = json.dumps(diagnostics(self.directory), indent=2).encode("utf-8")
+            return {
+                "download": "formlocal-diagnostics.json",
+                "content": base64.b64encode(body).decode("ascii"),
+            }
         if name == "configure":
             url = payload["page_url"].strip()
-            hosts = payload.get("hosts", [])
+            hosts = payload.get("hosts") or [urlparse(url).hostname or ""]
             if not isinstance(hosts, list) or not all(isinstance(h, str) for h in hosts):
                 raise ValueError("Hosts must be a list of exact hostnames")
             adapter_for(url, allowed_hosts=hosts)
-            endpoint = local_endpoint(payload["endpoint"].strip())
-            self.config.update(page_url=url, hosts=hosts, endpoint=endpoint)
+            requested = payload.get("endpoint", "").strip()
+            endpoint = local_endpoint(requested or self.config["endpoint"])
+            self.config.update(
+                page_url=url,
+                hosts=hosts,
+                endpoint=endpoint,
+                managed=not requested,
+                hosts_user_set=bool(payload.get("hosts")),
+            )
             self.save()
             return "Form connection saved. Log in manually in the dedicated Chrome window."
         if name == "doctor":
-            return doctor(self.config["endpoint"] if payload.get("connection") else None)
+            return [
+                row
+                for row in doctor(self.config["endpoint"] if payload.get("connection") else None)
+                if row["check"] != "Demo Chromium"
+            ]
         if name == "import":
             if self.profile_path.exists() and payload.get("replace") is not True:
                 raise ValueError(
@@ -192,21 +254,15 @@ class Workspace:
                 path.chmod(0o600)
                 paths.append(path)
             # Extraction writes through the CLI so all relative data paths belong to this workspace.
-            result = subprocess.run(
+            result = run_worker(
                 [
-                    sys.executable,
-                    "-m",
-                    "applylocal",
                     "extract",
                     *map(str, paths),
                     "--output",
                     str(self.directory / "imported.json"),
                     "--replace",
                 ],
-                env=self.child_environment(),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
+                self.child_environment(),
                 timeout=90,
             )
             if result.returncode:
@@ -218,17 +274,15 @@ class Workspace:
                 shutil.copyfile(self.profile_path, backup)
                 backup.chmod(0o600)
             (self.directory / "imported.json").replace(self.profile_path)
+            self.config.pop("demo", None)
             self.config["skipped"] = []
             self.save()
             return "Documents imported. Confirm each needed value against the evidence."
         if name == "review":
             path, value, note = payload["path"], payload["value"], payload["note"]
             # Use the existing review CLI to retain an evidence journal under this workspace.
-            result = subprocess.run(
+            result = run_worker(
                 [
-                    sys.executable,
-                    "-m",
-                    "applylocal",
                     "review",
                     path,
                     json.dumps(value, allow_nan=False),
@@ -236,10 +290,7 @@ class Workspace:
                     "--note",
                     note,
                 ],
-                env=self.child_environment(),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
+                self.child_environment(),
                 timeout=30,
             )
             if result.returncode:
@@ -277,8 +328,58 @@ class Workspace:
             mapping = self.effective_mapping() if self.mapping_path.exists() else None
             return validate(read_json(self.profile_path), mapping)
         if name == "browser":
-            self.command("browser")
+            if self.config.get("managed", True):
+                port = urlparse(self.config["endpoint"]).port
+                if not (self.directory / f"browser-session-{port}.json").exists():
+                    with socket.socket() as listener:
+                        listener.bind(("127.0.0.1", 0))
+                        self.config["endpoint"] = f"http://127.0.0.1:{listener.getsockname()[1]}"
+                    self.save()
+            self.command("browser", "--open-page")
             return "Dedicated Chrome is ready. Complete login and open the exact configured form URL there."
+        if name == "pick":
+            if payload.get("path") not in dict(profile_fields(read_json(self.profile_path))):
+                raise ValueError("Choose a known source value first")
+            self.command("pick")
+            return {
+                "path": payload["path"],
+                "locator": read_json(self.directory / "picked-field.json"),
+            }
+        if name == "demo":
+            if self.profile_path.exists() and not self.config.get("demo"):
+                raise ValueError(
+                    "The example needs an empty workspace. Your current profile has been preserved."
+                )
+            from .demo import DemoHandler, VALUES, mapping_for
+
+            if self.demo_server is None:
+                self.demo_server = ThreadingHTTPServer(("127.0.0.1", 0), DemoHandler)
+                threading.Thread(target=self.demo_server.serve_forever, daemon=True).start()
+            url = f"http://127.0.0.1:{self.demo_server.server_port}/"
+            self._action("configure", {"page_url": url})
+            if not self.profile_path.exists():
+                source = json.dumps(VALUES).encode("utf-8")
+                self._action(
+                    "import",
+                    {
+                        "files": [
+                            {
+                                "name": "fictional-example.json",
+                                "content": base64.b64encode(source).decode(),
+                            }
+                        ]
+                    },
+                )
+                write_json(self.mapping_path, mapping_for(url))
+            else:
+                mapping = read_json(self.mapping_path)
+                mapping["page_url"] = url
+                write_json(self.mapping_path, mapping)
+            self.config["demo"] = True
+            self.save()
+            self._action("browser", {})
+            self._action("inspect", {})
+            return "Fictional event form opened. Confirm values using the supplied evidence, preview, then apply. An intentional surname conflict should be preserved. No real account is involved."
         if name == "inspect":
             self.command("inspect")
             self.preview = None
@@ -412,6 +513,7 @@ def make_server(directory, port=8787, token=None):
                 self.respond(404, {"error": "Not found"})
 
         def do_POST(self):
+            nonlocal workspace
             if not self.authorized():
                 return
             if (
@@ -427,6 +529,38 @@ def make_server(directory, port=8787, token=None):
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict):
                     raise ValueError("Expected an object")
+                if self.path == "/api/quit":
+                    self.respond(
+                        200,
+                        {
+                            "result": "FormLocal stopped. Your form stays open for manual review. Close Chrome when finished."
+                        },
+                    )
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+                    return
+                if self.path == "/api/workspace":
+                    name = payload.get("name", "")
+                    if not isinstance(name, str) or not re.fullmatch(
+                        r"[a-z0-9][a-z0-9_-]{0,63}", name
+                    ):
+                        raise ValueError(
+                            "Workspace names use lowercase letters, digits, underscores and hyphens"
+                        )
+                    if not workspace.lock.acquire(blocking=False):
+                        raise ValueError("Wait for the current action before switching workspaces")
+                    previous = workspace
+                    try:
+                        if previous.demo_server:
+                            previous.demo_server.shutdown()
+                            previous.demo_server.server_close()
+                        workspace = Workspace(previous.directory.parent / name)
+                        self.server.workspace = workspace
+                    finally:
+                        previous.lock.release()
+                    self.respond(
+                        200, {"result": f"Workspace {name} opened. Preview again before applying."}
+                    )
+                    return
                 result = workspace.action(self.path.removeprefix("/api/"), payload)
                 self.respond(200, {"result": result})
             except Exception as exc:
@@ -443,36 +577,59 @@ def make_server(directory, port=8787, token=None):
     return server
 
 
-def run_ui(workspace="default", port=8787, open_browser=True):
+def open_review(url):
+    parsed = urlparse(url)
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname != "127.0.0.1"
+        or parsed.path != "/"
+        or not parsed.fragment.startswith("token=")
+    ):
+        raise ValueError("Invalid private workspace URL")
+    subprocess.Popen(
+        [
+            chrome_executable(),
+            f"--user-data-dir={private_dir(DATA / 'review-browser')}",
+            "--disable-sync",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--new-window",
+            url,
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def run_ui(workspace="default", port=8787, open_browser=True, desktop=False):
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", workspace):
         raise ValueError("Workspace names use lowercase letters, digits, underscores and hyphens")
     server = make_server(DATA / "workspaces" / workspace, port)
     url = f"http://127.0.0.1:{server.server_port}/#token={server.token}"
-    print(
-        f"Private review UI: {url}\nWorkspace: {workspace}\nKeep this URL local. Ctrl+C stops the UI; the form's Chrome window stays open.",
-        flush=True,
-    )
+    if desktop:
+        write_json(DATA / "desktop-session.json", {"url": url})
+    if not desktop:
+        print(
+            f"Private review UI: {url}\nWorkspace: {workspace}\nKeep this URL local. Ctrl+C stops the UI; the form's Chrome window stays open.",
+            flush=True,
+        )
     if open_browser:
         try:
-            subprocess.Popen(
-                [
-                    chrome_executable(),
-                    f"--user-data-dir={private_dir(DATA / 'review-browser')}",
-                    "--disable-sync",
-                    "--no-first-run",
-                    "--no-default-browser-check",
-                    "--new-window",
-                    url,
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            open_review(url)
         except (OSError, ValueError):
+            if desktop:
+                server.server_close()
+                raise ValueError("Google Chrome is required") from None
             print("Open the private URL above in Chrome.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if server.workspace.demo_server:
+            server.workspace.demo_server.shutdown()
+            server.workspace.demo_server.server_close()
         server.server_close()
+        if desktop:
+            (DATA / "desktop-session.json").unlink(missing_ok=True)
     return 0

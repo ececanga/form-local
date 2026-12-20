@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
@@ -41,7 +42,10 @@ def chrome_executable():
         [configured]
         if configured
         else (
-            ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+            [
+                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                str(Path.home() / "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+            ]
             if sys.platform == "darwin"
             else [
                 shutil.which("google-chrome"),
@@ -51,6 +55,7 @@ def chrome_executable():
                 str(os.environ.get("PROGRAMFILES", "")) + "/Google/Chrome/Application/chrome.exe",
                 str(os.environ.get("PROGRAMFILES(X86)", ""))
                 + "/Google/Chrome/Application/chrome.exe",
+                str(os.environ.get("LOCALAPPDATA", "")) + "/Google/Chrome/Application/chrome.exe",
             ]
         )
     )
@@ -98,6 +103,7 @@ def launch(url, port=9223, data_dir=DATA):
                 f"--user-data-dir={profile}",
                 "--no-first-run",
                 "--no-default-browser-check",
+                "--disable-sync",
                 url,
             ],
             stdin=subprocess.DEVNULL,

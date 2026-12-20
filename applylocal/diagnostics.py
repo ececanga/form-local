@@ -15,7 +15,7 @@ def doctor(endpoint=None):
     checks = [
         {"check": "Python", "ok": sys.version_info >= (3, 11), "detail": sys.version.split()[0]}
     ]
-    for name in ["playwright", "pypdf", "python-docx"]:
+    for name in ["playwright", "pypdf", "python-docx", "cryptography"]:
         try:
             checks.append({"check": name, "ok": True, "detail": version(name)})
         except Exception:

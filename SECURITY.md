@@ -19,3 +19,14 @@ private API access. Keep its printed URL private. It rejects unexpected Host/Ori
 headers, does not expose the data directory as static files, and requires an explicit
 confirmation after a fresh preview before applying changes. Reports can include
 existing and source values; keep both JSON and HTML reports out of public uploads.
+
+Desktop working files live in the OS application-data directory and remain plaintext.
+Encrypted backup exports exclude Chrome authentication and logs. The passphrase is
+not stored and cannot be recovered; restore requires an empty workspace. Source
+paths are rebased and hashes remain checked by the fill engine. Deletion is ordinary
+file removal, not secure erasure. There is no integrated keychain-backed vault yet.
+
+The visual picker temporarily blocks normal activation events and verifies that a
+semantic locator resolves to the clicked element. Unknown, ambiguous, disabled,
+password, file and action controls are excluded. Page navigation stops selection.
+Arbitrary scripts installed by a site remain outside FormLocal's control.

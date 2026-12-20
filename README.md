@@ -12,7 +12,7 @@ Use it for event registrations, supplier intake, profile updates and other struc
 data-entry workflows. Job applications are one supported use case through a dedicated
 Jobbnorge adapter. This project was originally called ApplyLocal.
 
-> Alpha software. A form needs an approved host and reviewed mapping; FormLocal does
+> Beta software. A form needs an approved host and reviewed mapping; FormLocal does
 > not automatically understand every website. There is no LLM service, cloud OCR or telemetry.
 
 ![Local review workspace with fictional source data](docs/assets/review.png)
@@ -33,6 +33,35 @@ Jobbnorge adapter. This project was originally called ApplyLocal.
 - A separate Chrome profile, manual login and final submission, and local audit reports.
 - Platform adapters that customize discovery and editor workflows without changing
   the evidence or fill engine.
+
+## Desktop beta
+
+The desktop launcher bundles Python and the Playwright driver. Paste a form URL,
+open dedicated Chrome and log in manually; connection ports are managed for you.
+Use **Choose on page** to click a target field, review its semantic label/group,
+and save the mapping explicitly. A fictional event form provides first-run practice.
+
+The beta adds separate workspaces, encrypted backup/restore, profile deletion and
+opt-in local pilot measurements with a redacted export. **Working files remain
+plaintext**; encrypted backups do not provide an integrated local vault.
+
+[Desktop setup and data controls](docs/desktop.md) ·
+[Five-person pilot protocol](docs/beta-pilot.md) ·
+[Native build workflow](https://github.com/ececanga/form-local/actions/workflows/desktop.yml)
+
+Native macOS and Windows test installers are labeled **unsigned-testing**. Signed
+public distribution requires code-signing credentials and macOS notarization.
+Do not disable OS protections to run a test installer. Developers can run the
+source UI or desktop launcher:
+
+```sh
+python -m pip install -e '.[dev]'
+formlocal-desktop
+```
+
+Google Chrome must already be installed. The desktop app stores data in your OS
+application-data directory, outside the installation; the CLI retains `.local-data/`.
+See the desktop guide for exact locations, recovery limits and browser-data cleanup.
 
 ## Install and try the demo
 
@@ -148,7 +177,7 @@ hosts are recognized automatically. Set `FORMLOCAL_CHROME` if Chrome is not foun
 The default debugging port is `9223`. An ordinary Chrome session cannot be attached
 retroactively. FormLocal never copies cookies from your regular profile. Keep sync
 disabled in the dedicated profile; handle login, MFA and CAPTCHA yourself.
-The launcher includes macOS, Linux and Windows paths; automated CI runs on Linux.
+The launcher includes macOS, Linux and Windows paths; automated CI runs on all three.
 
 **4. Inspect, review the mapping, then preview.**
 
@@ -310,8 +339,9 @@ git remote set-url origin https://github.com/ececanga/form-local.git
 
 ## Next steps
 
-More complex live non-recruitment workflows, additional platform-specific editors,
-optional fully local OCR, additional locales and richer
-reconciliation for existing saved records. These are plans, not current claims.
+Signed distribution and the external pilot come next. A keychain-backed local vault,
+a Chrome side panel with a local companion, more complex non-recruitment workflows,
+additional platform editors, local OCR and commercial features remain future work.
+Demand, repeat usage and willingness to pay have not been validated.
 
 Independent software portfolio project; not affiliated with recruitment platforms.

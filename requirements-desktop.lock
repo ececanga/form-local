@@ -1,0 +1,6 @@
+-r requirements-dev.lock
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+altgraph==0.17.5
+setuptools==84.2.1
+macholib==1.16.4; sys_platform == 'darwin'
