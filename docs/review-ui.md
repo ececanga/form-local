@@ -3,6 +3,8 @@
 Start with `formlocal ui --workspace my-form`. The UI opens in Chrome. To copy the
 printed private URL yourself, use `--no-open`. A different UI port can be selected
 with `--port 8788`; this is separate from Chrome's debugging port, normally `9223`.
+The review screen opens in its own local Chrome profile with sync disabled. The
+form's dedicated browser profile remains separate so site authentication stays there.
 
 1. Save the exact form URL, approved hostnames and local Chrome endpoint. Open the
    dedicated browser and complete login yourself. Navigate to that exact URL in

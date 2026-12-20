@@ -50,7 +50,8 @@ formlocal doctor
 formlocal ui --workspace my-form
 ```
 
-The local review workspace opens in **Chrome**. Save the form URL, exact approved
+The local review workspace opens in a dedicated **Chrome** profile with sync
+disabled. Save the form URL, exact approved
 hostname and local browser endpoint. Open dedicated Chrome, log in manually, import
 documents, confirm the needed values, and inspect the form. Check each target field,
 preview changes, then explicitly confirm applying them. Final submission stays manual.

@@ -455,7 +455,15 @@ def run_ui(workspace="default", port=8787, open_browser=True):
     if open_browser:
         try:
             subprocess.Popen(
-                [chrome_executable(), "--new-window", url],
+                [
+                    chrome_executable(),
+                    f"--user-data-dir={private_dir(DATA / 'review-browser')}",
+                    "--disable-sync",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--new-window",
+                    url,
+                ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
