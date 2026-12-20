@@ -7,13 +7,27 @@ from pathlib import Path
 
 def check(paths):
     issues = []
-    forbidden_suffixes = {".pdf", ".doc", ".docx", ".tex", ".csv", ".log", ".har", ".mp4", ".webm"}
+    forbidden_suffixes = {
+        ".pdf",
+        ".doc",
+        ".docx",
+        ".tex",
+        ".csv",
+        ".log",
+        ".har",
+        ".mp4",
+        ".webm",
+        ".flbackup",
+    }
     runtime_names = {
         "inventory.json",
         "cv_progress.json",
         "last_error.json",
         "hosts.yml",
         "workspace.json",
+        "desktop-session.json",
+        "picked-field.json",
+        "pilot.json",
     }
     email = re.compile(r"[A-Za-z0-9_.+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
     for path in paths:

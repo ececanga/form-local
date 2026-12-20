@@ -23,6 +23,11 @@ last_error.json
 *.har
 *.mp4
 *.webm
+*.flbackup
+desktop.lock
+desktop-session.json
+picked-field.json
+pilot.json
 !examples/*.json
 
 # Python tooling and distribution artifacts.

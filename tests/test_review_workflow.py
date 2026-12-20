@@ -340,3 +340,47 @@ def test_guided_ui_preview_and_apply_preserve_conflicts_without_submission(
         demo.shutdown()
         demo.server_close()
         thread.join(timeout=3)
+
+
+def test_ui_backup_restore_and_delete_preserve_browser_sessions(ui_server):
+    request(
+        ui_server,
+        "/api/import",
+        {
+            "files": [
+                {
+                    "name": "fictional.json",
+                    "content": base64.b64encode(b'{"contact":{"name":"Alex Example"}}').decode(),
+                }
+            ]
+        },
+    )
+    request(
+        ui_server,
+        "/api/review",
+        {"path": "data.contact.name", "value": "Alex Example", "note": "Checked fictional source"},
+    )
+    password = "fictional backup passphrase"
+    exported = request(ui_server, "/api/export", {"password": password})["result"]
+    with pytest.raises(HTTPError):
+        request(ui_server, "/api/restore", {"password": password, "content": exported["content"]})
+    assert request(ui_server, "/api/state")["fields"][0]["value"] == "Alex Example"
+    with pytest.raises(HTTPError):
+        request(ui_server, "/api/workspace", {"name": "../outside"})
+    request(ui_server, "/api/workspace", {"name": "restored"})
+    request(ui_server, "/api/restore", {"password": password, "content": exported["content"]})
+    state = request(ui_server, "/api/state")
+    assert state["fields"][0]["status"] == "verified"
+    assert not state["can_apply"]
+    from applylocal.sources import validate_sources
+
+    validate_sources(read_json(ui_server.workspace.profile_path))
+    browser = ui_server.workspace.directory / "browser"
+    browser.mkdir()
+    (browser / "Cookies").write_text("fictional session", encoding="utf-8")
+    with pytest.raises(HTTPError):
+        request(ui_server, "/api/delete", {"confirmation": "yes"})
+    request(ui_server, "/api/delete", {"confirmation": "DELETE"})
+    assert request(ui_server, "/api/state")["fields"] == []
+    assert not (ui_server.workspace.directory / "documents").exists()
+    assert (browser / "Cookies").read_text(encoding="utf-8") == "fictional session"
