@@ -10,9 +10,13 @@ def test_conflicting_degrees_and_no_phantom_reference(tmp_path, monkeypatch):
     a = tmp_path / "a.txt"
     b = tmp_path / "b.txt"
     a.write_text(
-        "Alex Example, M.Sc.\nTest City, Test Country | Open to relocation\n+123456789 | alex@example.test\nB.Sc. in Computer Engineering, Test University 2016 – 2022\nAcademic References\nDr. Ref | Thesis Supervisor\nref@example.test | +123456788"
+        "Alex Example, M.Sc.\nTest City, Test Country | Open to relocation\n+123456789 | alex@example.test\nB.Sc. in Computer Engineering, Test University 2016 – 2022\nAcademic References\nDr. Ref | Thesis Supervisor\nref@example.test | +123456788",
+        encoding="utf-8",
     )
-    b.write_text("Alex Example, M.Sc.\nB.Sc. in Computer Science, Test University 2016 - 2022")
+    b.write_text(
+        "Alex Example, M.Sc.\nB.Sc. in Computer Science, Test University 2016 - 2022",
+        encoding="utf-8",
+    )
     p = build_profile([a, b])
     assert p["education"][0]["subject"]["status"] == "needs_review"
     with pytest.raises(ValueError):

@@ -113,7 +113,8 @@ The profile places these values under `data`, so a field path is
 `needs_review`. Missing values, conflicting sources and incompatible data shapes
 are not guessed or silently combined.
 
-PDF/DOCX/TXT/Markdown files are extracted locally. Common CV layouts have additional
+PDF/DOCX/TXT/Markdown files are extracted locally. Text, Markdown and JSON sources
+must use UTF-8 encoding. Common CV layouts have additional
 recruitment-specific heuristics; arbitrary prose is retained for review rather than
 advertised as automatic semantic extraction. Image-only PDFs need local OCR or
 manual transcription. The supplied [vendor data](examples/vendor_data.json) is fictional.

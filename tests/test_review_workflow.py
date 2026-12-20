@@ -131,6 +131,8 @@ def request(server, path, payload=None, token=True, origin=None, host=None):
 
 
 def test_ui_refuses_unauthenticated_cross_origin_and_rebound_host_requests(ui_server):
+    with urlopen(f"http://127.0.0.1:{ui_server.server_port}/", timeout=10) as response:
+        assert "Working locally…" in response.read().decode("utf-8")
     assert request(ui_server, "/api/state")["fields"] == []
     with pytest.raises(HTTPError) as error:
         request(ui_server, "/api/state", token=False)

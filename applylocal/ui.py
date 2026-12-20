@@ -36,6 +36,13 @@ class Workspace:
         self.lock = threading.Lock()
         self.preview = None
 
+    def child_environment(self):
+        return {
+            **os.environ,
+            "FORMLOCAL_DATA_DIR": str(self.directory),
+            "PYTHONIOENCODING": "utf-8",
+        }
+
     def save(self):
         self.preview = None
         write_json(self.config_path, self.config)
@@ -115,9 +122,10 @@ class Workspace:
         args.extend(extra)
         result = subprocess.run(
             args,
-            env={**os.environ, "FORMLOCAL_DATA_DIR": str(self.directory)},
+            env=self.child_environment(),
             capture_output=True,
             text=True,
+            encoding="utf-8",
             timeout=180,
         )
         if result.returncode not in {0, 2}:
@@ -195,9 +203,10 @@ class Workspace:
                     str(self.directory / "imported.json"),
                     "--replace",
                 ],
-                env={**os.environ, "FORMLOCAL_DATA_DIR": str(self.directory)},
+                env=self.child_environment(),
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 timeout=90,
             )
             if result.returncode:
@@ -227,9 +236,10 @@ class Workspace:
                     "--note",
                     note,
                 ],
-                env={**os.environ, "FORMLOCAL_DATA_DIR": str(self.directory)},
+                env=self.child_environment(),
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 timeout=30,
             )
             if result.returncode:
@@ -384,7 +394,7 @@ def make_server(directory, port=8787, token=None):
             if self.path == "/":
                 self.respond(
                     200,
-                    files("applylocal").joinpath("ui.html").read_text(),
+                    files("applylocal").joinpath("ui.html").read_text(encoding="utf-8"),
                     "text/html; charset=utf-8",
                 )
             elif self.path == "/api/state":

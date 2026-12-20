@@ -25,7 +25,7 @@ def import_data(tmp_path, monkeypatch, values):
 
     monkeypatch.setattr(sources, "DATA", tmp_path / "private")
     source = tmp_path / "structured.json"
-    source.write_text(json.dumps(values, ensure_ascii=False))
+    source.write_text(json.dumps(values, ensure_ascii=False), encoding="utf-8")
     return source, build_profile([source])
 
 

@@ -22,6 +22,8 @@
 - Stop on exact page URL changes throughout filling, preflight, readback and record
   actions, including navigation to another form on the same host.
 - Correct the workshop-repeater description in the adapter guide.
+- Use explicit UTF-8 for UI assets, child-process text and Unicode test fixtures
+  across Windows, macOS and Linux.
 
 ### Boundaries
 
