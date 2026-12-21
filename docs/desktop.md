@@ -24,21 +24,28 @@ source version. Signing and notarization have not been exercised without credent
 
 ## First workflow
 
-1. Choose a local workspace name; each keeps its own documents, profile and mapping.
-2. Try the fictional event form using the onboarding button. It opens the `example`
-   workspace and can resume the example after a restart. Nothing uses your real account.
-3. For your own form, open a different workspace, paste its exact URL and save the
-   connection. The hostname is explicitly approved by this action; additional hosts
-   require Advanced connection settings. Open dedicated Chrome and log in manually.
-4. Import documents and confirm each needed value against the evidence. Scanned PDFs
-   and arbitrary prose may need manual transcription; JSON provides structured fields.
-5. Inspect. Use the target dropdown or **Choose on page**, then click a field in the
-   form and return to FormLocal. Escape cancels; selection expires after 45 seconds.
-   Review the accessible label/group and explicitly save the target. Unnamed or
-   ambiguous fields need an accessible site fix or a reviewed advanced role mapping.
-6. Preview, check the report, explicitly apply, then review the actual website.
-   Upload attachments and submit manually. Repeated-record editors still need
-   advanced mapping; visual selection covers individual fields only.
+Use **Try a practice form** for a fictional event walkthrough. It opens its own
+`example` project and preserves your current project. The same button resumes it
+after restarting. For your own form, choose a separate project from the sidebar
+(or **Projects** on mobile) and follow the four numbered steps:
+
+1. **Open your form:** paste the exact address and open Chrome. Sign in manually,
+   open the form page and choose **Find form fields**. The address's hostname and
+   browser connection are managed automatically; additional hosts use Advanced settings.
+2. **Add documents:** choose your files and select **Read my documents**. Scans and
+   complex prose may need preparation; JSON supports structured fields.
+3. **Review details:** check source quotations and confirm values. Explain any
+   corrections or source disagreements. Choose a target field and save it, or use
+   **Choose on page**, click the field in Chrome and explicitly save the choice.
+   Escape cancels selection; it expires after 45 seconds. Ambiguous or unnamed
+   fields require an accessible site fix or a reviewed advanced field configuration.
+4. **Preview & fill:** check the preview, approve it explicitly, then fill. Return
+   to Chrome for the final review, attachments and submission. Repeated-record
+   editors still require advanced configuration; visual selection covers individual fields.
+
+Setup checks, encrypted backup/restore, deletion and optional measurements are in
+**Settings & help**. Working documents remain ordinary local files. See the
+[review guide](review-ui.md) for details and current limitations.
 
 Selection intercepts normal pointer, keyboard and submit events temporarily. It
 does not fill or activate the selected control. It cannot govern arbitrary scripts

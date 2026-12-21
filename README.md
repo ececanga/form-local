@@ -17,7 +17,7 @@ Jobbnorge adapter. This project was originally called ApplyLocal.
 
 ![Local review workspace with fictional source data](docs/assets/review.png)
 
-[Watch the guided review walkthrough](https://github.com/ececanga/form-local/releases/download/v0.3.0/formlocal-walkthrough.webm)
+[Watch the earlier review walkthrough (v0.3 interface)](https://github.com/ececanga/form-local/releases/download/v0.3.0/formlocal-walkthrough.webm)
 · [Release notes](CHANGELOG.md) · [Validation coverage](docs/validation.md)
 
 ## What it demonstrates
@@ -36,8 +36,10 @@ Jobbnorge adapter. This project was originally called ApplyLocal.
 
 ## Desktop beta
 
-The desktop launcher bundles Python and the Playwright driver. Paste a form URL,
-open dedicated Chrome and log in manually; connection ports are managed for you.
+The desktop launcher bundles Python and the Playwright driver. A four-step guide
+walks through opening the form, adding documents, reviewing details, and previewing
+before filling. Paste a form URL and log in manually in the separate Chrome window;
+connection ports are managed for you. Technical options live under Settings & help.
 Use **Choose on page** to click a target field, review its semantic label/group,
 and save the mapping explicitly. A fictional event form provides first-run practice.
 
@@ -80,10 +82,11 @@ formlocal ui --workspace my-form
 ```
 
 The local review workspace opens in a dedicated **Chrome** profile with sync
-disabled. Save the form URL, exact approved
-hostname and local browser endpoint. Open dedicated Chrome, log in manually, import
-documents, confirm the needed values, and inspect the form. Check each target field,
-preview changes, then explicitly confirm applying them. Final submission stays manual.
+disabled. Follow the four steps: paste the form address, open Chrome and sign in,
+find its fields, read your documents, and confirm each needed detail and field choice.
+Preview the changes, then explicitly approve filling. Hostname approval and browser
+ports are managed automatically; advanced options remain available. Final submission
+stays manual.
 
 Each named workspace keeps its own documents, profile, mappings and reports under
 `.local-data/workspaces/<name>/`. Reopening it restores the reviewed data; applying

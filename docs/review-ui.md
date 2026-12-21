@@ -1,28 +1,40 @@
 # Guided local review
 
+![Four-step welcome screen with a fictional project](assets/welcome.png)
+
 Start with `formlocal ui --workspace my-form`. The UI opens in Chrome. To copy the
 printed private URL yourself, use `--no-open`. A different UI port can be selected
 with `--port 8788`; this is separate from Chrome's debugging port, normally `9223`.
 The review screen opens in its own local Chrome profile with sync disabled. The
 form's dedicated browser profile remains separate so site authentication stays there.
 
-1. Save the exact form URL, approved hostnames and local Chrome endpoint. Open the
-   dedicated browser and complete login yourself. Navigate to that exact URL in
-   the dedicated window. A regular Chrome profile is a separate session.
-2. Choose local JSON/PDF/DOCX/TXT/Markdown sources, up to 16 MB total in the UI.
-   Importing copies documents into this workspace. Candidates remain unverified.
-   Explicit replacement backs up the previous profile; source files are retained.
-3. Read each source quotation and any conflicting alternatives. Correct the value
-   if necessary, write a review note and choose **Confirm value**. For typed JSON
-   values, keep valid JSON: `true`, `12`, or `["One", "Two"]`. String fields use text.
-4. After manual login, choose **Inspect current form**. The UI shows accessible
-   target names, scopes and values from that inspection. Review suggested bindings;
-   choose a target and **Save target** to correct a binding. **Skip field** excludes
-   a scalar binding without altering its evidence. It can be included again later.
-5. Validate and **Preview changes**. Review the result table, particularly conflicts
-   and unresolved fields. Preview does not fill or save records.
-6. Tick the explicit confirmation and choose **Apply reviewed changes**. Inspect the
-   actual site afterward; Chrome remains open. Upload attachments and submit yourself.
+The interface guides you through four steps. Move between them using the numbered
+navigation. **Settings & help** contains setup checks, backups, restore, deletion
+and optional measurements. Use the project chooser to resume a task or create a
+separate project; the mobile header has a **Projects** button.
+
+1. **Open your form.** Paste its exact address and choose **Open form in Chrome**.
+   Ports and hostname approval are managed automatically. Sign in yourself in that
+   separate Chrome window and return to the form page. Choose **Find form fields**
+   to read its available fields. Advanced connection options are optional.
+2. **Add documents.** Choose local JSON/PDF/DOCX/TXT/Markdown sources, up to 20 files
+   and 16 MB total. **Read my documents** copies them into the project and opens
+   review. Explicit replacement backs up the previous profile; it does not merge
+   documents. Scans and complex layouts may need a text version or preparation.
+3. **Review details.** Read each source quotation, check its value, and choose
+   **Confirm value**. An unchanged value can be confirmed without typing a note;
+   the explicit confirmation records that you checked the shown source. Changes
+   and conflicting alternatives require an explanatory note. For non-string values,
+   retain valid JSON: `true`, `12`, or `["One", "Two"]`. Choose the corresponding
+   website field and **Save target**, or use **Choose on page** to select it directly.
+   Suggestions require explicit saving. **Skip this detail** leaves it out of filling.
+   Edits to values and notes survive filtering and refresh within the current tab;
+   confirm them to save permanently before closing or changing projects. Unsaved edits
+   block preview and filling until saved or discarded.
+4. **Preview & fill.** Choose **Preview changes** and review what will be filled,
+   kept, or left for your attention. Preview does not fill or save records. Check
+   the approval box and select **Fill approved fields**. Then check the actual site,
+   complete remaining details, attach documents and submit yourself. Chrome stays open.
 
 Each action runs locally. Browser work uses the same CLI and engine as terminal
 commands, including source checks, exact page URL checks, semantic locators and

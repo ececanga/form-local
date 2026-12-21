@@ -21,7 +21,9 @@ from applylocal.ui import make_server
 def main():
     output = private_dir(DATA / "portfolio")
     # Use a new workspace for every take; never replace an existing user profile.
-    directory = private_dir(Path(tempfile.mkdtemp(prefix="fictional-", dir=output)))
+    directory = private_dir(
+        Path(tempfile.mkdtemp(prefix="fictional-", dir=output)) / "event-registration"
+    )
     demo = ThreadingHTTPServer(("127.0.0.1", 0), DemoHandler)
     review = make_server(directory, 0)
     servers = [demo, review]
@@ -55,11 +57,17 @@ def main():
             ui = context.new_page()
             ui.goto(f"http://127.0.0.1:{review.server_port}/#token={review.token}")
             ui.wait_for_timeout(1200)
-            ui.get_by_label("Exact form URL").fill(form.url)
+            ui.screenshot(path=str(output / "welcome.png"))
+            ui.set_viewport_size({"width": 390, "height": 844})
+            ui.screenshot(path=str(output / "mobile.png"), full_page=True)
+            ui.set_viewport_size({"width": 1440, "height": 960})
+            ui.get_by_label("Form website address").fill(form.url)
+            ui.get_by_text("Advanced connection settings", exact=True).click()
             ui.get_by_label("Approved hostnames, comma separated").fill("127.0.0.1")
             ui.get_by_label("Local Chrome endpoint").fill(f"http://127.0.0.1:{port}")
-            ui.get_by_role("button", name="Save connection", exact=True).click()
+            ui.get_by_role("button", name="Save address", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("connection saved")
+            ui.get_by_role("button", name="2 Add documents", exact=False).click()
             source = directory / "fictional-event.json"
             values = {
                 "contact": {
@@ -72,7 +80,7 @@ def main():
             source.write_text(json.dumps(values, indent=2), encoding="utf-8")
             source.chmod(0o600)
             ui.get_by_label("Source documents").set_input_files(source)
-            ui.get_by_role("button", name="Import documents", exact=True).click()
+            ui.get_by_role("button", name="Read my documents", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Documents imported", timeout=15000)
             ui.wait_for_timeout(1200)
             for path in [
@@ -82,24 +90,29 @@ def main():
                 "data.registration.notes",
             ]:
                 card = ui.get_by_role("article").filter(has=ui.locator("code", has_text=path))
-                card.get_by_label("Review note for " + path, exact=True).fill(
-                    "Checked fictional source record"
-                )
+                card.get_by_label(
+                    "Note for "
+                    + path.removeprefix("data.").replace("_", " ").title().replace(".", " · "),
+                    exact=True,
+                ).fill("Checked fictional source record")
                 ui.wait_for_timeout(650)
                 card.get_by_role("button", name="Confirm value", exact=True).click()
-                expect(card.locator(".badge")).to_have_text("Verified")
+                expect(card.locator(".badge")).to_have_text("Confirmed")
                 ui.wait_for_timeout(650)
-            ui.get_by_role("button", name="Inspect current form", exact=True).click()
-            expect(ui.get_by_role("status")).to_contain_text("Inspection complete", timeout=15000)
+            ui.get_by_role("button", name="Find or refresh form fields", exact=True).click()
+            expect(ui.get_by_role("status")).to_contain_text("Form fields found", timeout=15000)
             notes = ui.get_by_role("article").filter(
                 has=ui.locator("code", has_text="data.registration.notes")
             )
             notes.get_by_role("combobox").select_option(label="Registration notes")
             notes.get_by_role("button", name="Save target", exact=True).click()
-            expect(ui.get_by_role("status")).to_contain_text("Mapping saved", timeout=15000)
+            expect(ui.get_by_role("status")).to_contain_text(
+                "Form field choice saved", timeout=15000
+            )
             ui.evaluate("window.scrollTo(0,0)")
             ui.wait_for_timeout(1200)
             ui.screenshot(path=str(output / "review.png"))
+            ui.get_by_role("button", name="Continue to preview", exact=False).click()
             ui.get_by_role("button", name="Preview changes", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Preview complete:", timeout=15000)
             assert form.get_by_label("First name", exact=True).input_value() == ""
@@ -107,7 +120,7 @@ def main():
             ui.wait_for_timeout(1800)
             ui.get_by_label("I reviewed the preview", exact=False).check()
             ui.wait_for_timeout(900)
-            ui.get_by_role("button", name="Apply reviewed changes", exact=True).click()
+            ui.get_by_role("button", name="Fill approved fields", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Changes applied:", timeout=15000)
             ui.locator("#report").scroll_into_view_if_needed()
             ui.wait_for_timeout(2500)

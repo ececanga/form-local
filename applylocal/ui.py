@@ -101,6 +101,17 @@ class Workspace:
                 break
         return {
             "workspace": self.directory.name,
+            "workspaces": sorted(
+                {self.directory.name}
+                | {
+                    path.name
+                    for path in self.directory.parent.iterdir()
+                    if path.is_dir()
+                    and not path.is_symlink()
+                    and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", path.name)
+                }
+            ),
+            "has_profile": profile is not None,
             "config": self.config,
             "fields": fields,
             "mapping": mapping,

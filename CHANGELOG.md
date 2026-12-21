@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0b3 — 2026-12-21
+
+- Guided four-step interface: open the form, add documents, review details, preview
+  and fill. Plain-language field names, progress, reports and next-step hints.
+- Existing project chooser, document selection summary and mobile navigation.
+- Move technical settings, recovery controls and optional measurements out of the
+  main workflow. Keep setup results and errors visible inside the settings dialog.
+- Preserve unsaved detail edits across filtering and refresh. Explicitly confirming
+  an unchanged value records a source-check note; changed or conflicting values
+  still require an explanation. Unsaved edits block preview and filling until
+  saved or discarded.
+- Disable filling until a fresh preview and explicit approval, with visible guidance
+  for missing documents, form inspection and field matching.
+
 ## 0.4.0b2 — 2026-12-21
 
 - Fix the macOS desktop appearing as Not Responding: keep Cocoa's event loop on

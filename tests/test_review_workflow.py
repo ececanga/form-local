@@ -132,7 +132,7 @@ def request(server, path, payload=None, token=True, origin=None, host=None):
 
 def test_ui_refuses_unauthenticated_cross_origin_and_rebound_host_requests(ui_server):
     with urlopen(f"http://127.0.0.1:{ui_server.server_port}/", timeout=10) as response:
-        assert "Working locally…" in response.read().decode("utf-8")
+        assert "Open your form" in response.read().decode("utf-8")
     assert request(ui_server, "/api/state")["fields"] == []
     with pytest.raises(HTTPError) as error:
         request(ui_server, "/api/state", token=False)
@@ -252,6 +252,67 @@ def free_port():
         return sock.getsockname()[1]
 
 
+def test_empty_project_guidance_and_mobile_project_switching(ui_server, page):
+    page.unroute("**/*")
+    page.set_viewport_size({"width": 390, "height": 844})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(f"http://127.0.0.1:{ui_server.server_port}/#token={ui_server.token}")
+    expect(page.get_by_role("heading", name="Start with your form.")).to_be_visible()
+    page.get_by_role("button", name="Open form in Chrome", exact=False).click()
+    expect(page.get_by_role("status")).to_contain_text("Paste the complete")
+    assert request(ui_server, "/api/state")["config"]["page_url"] == ""
+    page.get_by_role("button", name="4 Preview", exact=False).click()
+    expect(page.get_by_role("button", name="Preview changes", exact=True)).to_be_disabled()
+    expect(page.get_by_label("I reviewed the preview", exact=False)).to_be_disabled()
+    expect(page.locator("#preview-help")).to_contain_text("Add documents")
+    page.get_by_role("button", name="Projects", exact=True).click()
+    page.get_by_label("New project name", exact=True).fill("second-project")
+    page.get_by_role("button", name="Create or open", exact=True).click()
+    expect(page.get_by_role("heading", name="Start with your form.")).to_be_visible()
+    assert request(ui_server, "/api/state")["workspace"] == "second-project"
+    page.get_by_role("button", name="Projects", exact=True).click()
+    expect(page.get_by_label("Open an existing project")).to_have_value("second-project")
+    page.get_by_label("Open an existing project").select_option("workspace")
+    expect(page.get_by_role("dialog")).not_to_be_visible()
+    assert request(ui_server, "/api/state")["workspace"] == "workspace"
+    page.get_by_role("button", name="Settings & help", exact=True).click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).not_to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors
+
+
+def test_review_preserves_drafts_and_requires_explanation_for_corrections(ui_server, page):
+    page.unroute("**/*")
+    request(
+        ui_server,
+        "/api/import",
+        {
+            "files": [
+                {"name": "contact.json", "content": base64.b64encode(b'{"name":"Alex"}').decode()}
+            ]
+        },
+    )
+    page.goto(f"http://127.0.0.1:{ui_server.server_port}/#token={ui_server.token}")
+    card = page.get_by_role("article")
+    expect(card.get_by_role("heading", name="Name", exact=True)).to_be_visible()
+    card.get_by_label("Value for Name", exact=True).fill("Alex Example")
+    page.get_by_label("Filter source values").select_option("verified")
+    page.get_by_label("Filter source values").select_option("all")
+    expect(card.get_by_label("Value for Name", exact=True)).to_have_value("Alex Example")
+    card.get_by_role("button", name="Confirm value", exact=True).click()
+    expect(page.get_by_role("status")).to_contain_text("explaining the changed")
+    assert read_json(ui_server.workspace.profile_path)["data"]["name"]["value"] == "Alex"
+    card.get_by_label("Value for Name", exact=True).fill("Alex")
+    card.get_by_role("button", name="Confirm value", exact=True).click()
+    expect(card.locator(".badge")).to_have_text("Confirmed")
+    profile = read_json(ui_server.workspace.profile_path)
+    assert profile["data"]["name"]["status"] == "verified"
+    assert len(profile["sources"]) == 2, "Explicit confirmation must retain its evidence journal"
+
+
 def test_guided_ui_preview_and_apply_preserve_conflicts_without_submission(
     ui_server, tmp_path, browser
 ):
@@ -268,28 +329,31 @@ def test_guided_ui_preview_and_apply_preserve_conflicts_without_submission(
             form.goto(f"http://127.0.0.1:{demo.server_port}/")
             ui = context.new_page()
             ui.goto(f"http://127.0.0.1:{ui_server.server_port}/#token={ui_server.token}")
-            ui.get_by_label("Exact form URL").fill(form.url)
+            ui.get_by_label("Form website address").fill(form.url)
             ui.get_by_text("Advanced connection settings", exact=True).click()
             ui.get_by_label("Approved hostnames, comma separated").fill("127.0.0.1")
             ui.get_by_label("Local Chrome endpoint").fill(f"http://127.0.0.1:{port}")
-            ui.get_by_role("button", name="Save connection", exact=True).click()
+            ui.get_by_role("button", name="Save address", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("connection saved")
+            ui.get_by_role("button", name="2 Add documents", exact=False).click()
             source = tmp_path / "event.json"
             source.write_text(
                 '{"contact":{"first_name":"Alex","last_name":"Example","email":"alex@example.test"}}'
             )
             ui.get_by_label("Source documents").set_input_files(source)
-            ui.get_by_role("button", name="Import documents", exact=True).click()
+            ui.get_by_role("button", name="Read my documents", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Documents imported", timeout=15000)
             for path in ["data.contact.first_name", "data.contact.last_name", "data.contact.email"]:
                 card = ui.get_by_role("article").filter(has=ui.locator("code", has_text=path))
-                card.get_by_label("Review note for " + path, exact=True).fill(
-                    "Checked fictional event record"
-                )
+                card.get_by_label(
+                    "Note for "
+                    + path.removeprefix("data.").replace("_", " ").title().replace(".", " · "),
+                    exact=True,
+                ).fill("Checked fictional event record")
                 card.get_by_role("button", name="Confirm value", exact=True).click()
-                expect(card.locator(".badge")).to_have_text("Verified")
-            ui.get_by_role("button", name="Inspect current form", exact=True).click()
-            expect(ui.get_by_role("status")).to_contain_text("Inspection complete", timeout=15000)
+                expect(card.locator(".badge")).to_have_text("Confirmed")
+            ui.get_by_role("button", name="Find or refresh form fields", exact=True).click()
+            expect(ui.get_by_role("status")).to_contain_text("Form fields found", timeout=15000)
             first = ui.get_by_role("article").filter(
                 has=ui.locator("code", has_text="data.contact.first_name")
             )
@@ -314,7 +378,19 @@ def test_guided_ui_preview_and_apply_preserve_conflicts_without_submission(
                 timeout=15000
             )
             ui.get_by_role("button", name="Save this target", exact=True).click()
-            expect(ui.get_by_role("status")).to_contain_text("Mapping saved")
+            expect(ui.get_by_role("status")).to_contain_text("Form field choice saved")
+            first.get_by_label("Value for Contact · First Name", exact=True).fill(
+                "Unsaved correction"
+            )
+            ui.get_by_role("button", name="Continue to preview", exact=False).click()
+            expect(ui.get_by_role("button", name="Preview changes", exact=True)).to_be_disabled()
+            expect(ui.locator("#preview-help")).to_contain_text("Save or discard your edits")
+            ui.get_by_role("button", name="3 Review details", exact=False).click()
+            first.get_by_role("button", name="Discard edits", exact=True).click()
+            expect(first.get_by_label("Value for Contact · First Name", exact=True)).to_have_value(
+                "Alex"
+            )
+            ui.get_by_role("button", name="Continue to preview", exact=False).click()
             ui.get_by_role("button", name="Preview changes", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Preview complete:", timeout=15000)
             assert form.get_by_label("First name", exact=True).input_value() == ""
@@ -328,7 +404,7 @@ def test_guided_ui_preview_and_apply_preserve_conflicts_without_submission(
             ui.get_by_role("button", name="Preview changes", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Preview complete:", timeout=15000)
             ui.get_by_label("I reviewed the preview", exact=False).check()
-            ui.get_by_role("button", name="Apply reviewed changes", exact=True).click()
+            ui.get_by_role("button", name="Fill approved fields", exact=True).click()
             expect(ui.get_by_role("status")).to_contain_text("Changes applied:", timeout=15000)
             expect(form.get_by_label("First name", exact=True)).to_have_value("Alex")
             expect(form.get_by_label("Last name", exact=True)).to_have_value("Existing surname")
