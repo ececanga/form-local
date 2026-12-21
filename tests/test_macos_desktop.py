@@ -18,6 +18,7 @@ def test_native_loop_handles_reopen_and_quit(tmp_path):
 import sys, threading
 from pathlib import Path
 from types import SimpleNamespace
+from PyObjCTools import AppHelper
 from applylocal.macos import serve_desktop
 
 root = Path(sys.argv[1])
@@ -25,7 +26,6 @@ class Server:
     workspace = SimpleNamespace(lock=threading.Lock())
     stopped = threading.Event()
     def serve_forever(self):
-        (root / 'ready').touch()
         self.stopped.wait()
     def shutdown(self):
         self.stopped.set()
@@ -34,6 +34,9 @@ def reopen():
     with (root / 'reopened').open('a') as output:
         output.write('opened\\n')
 
+# A listening HTTP thread is not proof that Cocoa has registered for AppleEvents.
+# Signal readiness from the native main loop before sending the reopen request.
+AppHelper.callAfter((root / 'ready').touch)
 serve_desktop(Server(), reopen)
 (root / 'stopped').touch()
 """,
