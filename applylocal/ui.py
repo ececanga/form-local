@@ -9,6 +9,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -622,7 +623,12 @@ def run_ui(workspace="default", port=8787, open_browser=True, desktop=False):
                 raise ValueError("Google Chrome is required") from None
             print("Open the private URL above in Chrome.", flush=True)
     try:
-        server.serve_forever()
+        if desktop and sys.platform == "darwin":
+            from .macos import serve_desktop
+
+            serve_desktop(server, lambda: open_review(url))
+        else:
+            server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:

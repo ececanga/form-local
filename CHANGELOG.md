@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0b2 — 2026-12-21
+
+- Fix the macOS desktop appearing as Not Responding: keep Cocoa's event loop on
+  the main thread and serve the local UI in a background thread.
+- Handle Finder/Dock reopening and provide native Open FormLocal and Quit actions.
+
 ## 0.4.0b1 — 2026-12-20
 
 - Desktop launcher with bundled Python/Playwright driver, OS application-data storage,

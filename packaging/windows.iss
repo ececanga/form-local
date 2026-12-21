@@ -1,4 +1,4 @@
-#define AppVersion "0.4.0b1"
+#define AppVersion "0.4.0b2"
 [Setup]
 AppId=FormLocal.Desktop
 AppName=FormLocal

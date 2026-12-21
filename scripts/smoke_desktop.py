@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -49,9 +50,19 @@ def main():
             check=True,
         )
         assert (root / "profile.json").exists()
+        environment = {**os.environ, "FORMLOCAL_DATA_DIR": str(root)}
+        if sys.platform == "darwin":
+            # Exercise the frozen reopen callback without launching real Chrome
+            # or passing the private review URL to another application.
+            chrome = root / "fake-chrome"
+            chrome.write_text('#!/bin/sh\ntouch "$FORMLOCAL_SMOKE_REOPENED"\n', encoding="utf-8")
+            chrome.chmod(0o700)
+            environment.update(
+                FORMLOCAL_CHROME=str(chrome), FORMLOCAL_SMOKE_REOPENED=str(root / "reopened")
+            )
         process = subprocess.Popen(
             [str(args.executable.resolve()), "--no-open"],
-            env={**os.environ, "FORMLOCAL_DATA_DIR": str(root)},
+            env=environment,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -86,6 +97,23 @@ def main():
             }
             with urlopen(Request(origin + "/api/state", headers=headers), timeout=10) as response:
                 assert json.load(response)["workspace"] == "default"
+            if sys.platform == "darwin":
+                from Foundation import NSAppleEventDescriptor
+
+                event = NSAppleEventDescriptor.appleEventWithEventClass_eventID_targetDescriptor_returnID_transactionID_(
+                    int.from_bytes(b"aevt", "big"),
+                    int.from_bytes(b"rapp", "big"),
+                    NSAppleEventDescriptor.descriptorWithProcessIdentifier_(process.pid),
+                    -1,
+                    0,
+                )
+                _, error = event.sendEventWithOptions_timeout_error_(0x11, 5, None)
+                assert error is None, str(error)
+                for _ in range(150):
+                    if (root / "reopened").exists():
+                        break
+                    time.sleep(0.1)
+                assert (root / "reopened").exists(), "Frozen macOS app did not handle reopen"
             with urlopen(
                 Request(origin + "/api/quit", data=b"{}", headers=headers), timeout=10
             ) as response:

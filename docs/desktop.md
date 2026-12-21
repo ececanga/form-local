@@ -13,6 +13,10 @@ review workspace to stop the local server. Your form's Chrome window stays open.
 Close Chrome yourself when finished. Reopening the desktop app opens the running
 instance instead of starting another writer against the same data.
 
+On macOS, the Dock icon and Finder reopen the Chrome review window even if you
+closed it. The FormLocal menu also offers **Open FormLocal** and **Quit FormLocal**.
+The native event loop stays responsive while browser actions run in the background.
+
 Current test installers are explicitly **unsigned-testing**. They are for build
 verification, not a signed public launch. Do not disable Gatekeeper, SmartScreen or
 other OS protections. Until certificates are configured, developers can run the
